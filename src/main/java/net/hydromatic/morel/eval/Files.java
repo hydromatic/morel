@@ -29,6 +29,7 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Maps;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.lang.ref.SoftReference;
 import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -37,6 +38,7 @@ import java.time.ZoneOffset;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -520,14 +522,48 @@ public class Files {
       this.columns = ImmutableList.copyOf(columns);
     }
 
+    /**
+     * The rows, once read, and the file's modification time and length when
+     * they were read. Every query that scans the file shares them; if memory
+     * runs short, the collector may drop them, and the next scan reads the file
+     * again, as it does if the file has changed.
+     */
+    private volatile SoftReference<Snapshot> snapshot =
+        new SoftReference<>(null);
+
     @Override
     public <V> V valueAs(Class<V> clazz) {
+      final long lastModified = ioFile.lastModified();
+      final long length = ioFile.length();
+      Snapshot s = snapshot.get();
+      if (s == null || s.lastModified != lastModified || s.length != length) {
+        s = new Snapshot(lastModified, length, read());
+        snapshot = new SoftReference<>(s);
+      }
+      return clazz.cast(s.rows);
+    }
+
+    /** The rows of a file, and the state of the file when they were read. */
+    private static class Snapshot {
+      final long lastModified;
+      final long length;
+      final List<List<Object>> rows;
+
+      Snapshot(long lastModified, long length, List<List<Object>> rows) {
+        this.lastModified = lastModified;
+        this.length = length;
+        this.rows = rows;
+      }
+    }
+
+    /** Reads the rows of the file. */
+    private List<List<Object>> read() {
       try (BufferedReader r = fileType.open(ioFile)) {
         String firstLine = r.readLine();
         if (firstLine == null) {
           // The file is empty, and therefore has no records, just as a file
           // that has only a header line has none.
-          return clazz.cast(ImmutableList.of());
+          return ImmutableList.of();
         }
         // A record's fields are sorted by name, so the target of a column
         // (the ordinal of its field in the record) is the position of its
@@ -545,14 +581,14 @@ public class Files {
         for (; ; ) {
           String line = r.readLine();
           if (line == null) {
-            return clazz.cast(list);
+            return Collections.unmodifiableList(list);
           }
           parser.parse(line, targets, values);
           list.add(ImmutableList.copyOf(values));
         }
       } catch (IOException e) {
         // The file cannot be read; treat it as if it had no records.
-        return clazz.cast(ImmutableList.of());
+        return ImmutableList.of();
       }
     }
 
