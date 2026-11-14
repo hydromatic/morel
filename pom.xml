@@ -74,6 +74,11 @@ License.
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <top.dir>${project.basedir}</top.dir>
+    <!-- Options for the JVM that runs the tests, such as a heap size:
+         '-Dsurefire.jvmArgs=-Xmx8g'. The TPC-DS tests ('-Dmorel.tpcds')
+         hold the data set in memory, and need more than the default
+         heap of a machine with 16 GB. -->
+    <surefire.jvmArgs></surefire.jvmArgs>
 
     <!-- Component and plugin versions, in alphabetical order. -->
     <!-- // lint: sort until '^$' where '##<[a-z]' -->
@@ -130,6 +135,9 @@ License.
     <protobuf-maven-plugin.version>3.10.3</protobuf-maven-plugin.version>
     <scott-data-hsqldb.version>0.3</scott-data-hsqldb.version>
     <slf4j.version>2.1.0-alpha1</slf4j.version>
+    <!-- tpcds 1.4 is the last release built for Java 8; 1.5 and later
+         need Java 25. -->
+    <tpcds.version>1.4</tpcds.version>
     <versions-maven-plugin.version>2.21.0</versions-maven-plugin.version>
 
     <git-commit-id.skip>false</git-commit-id.skip>
@@ -178,6 +186,20 @@ License.
       <artifactId>commons-io</artifactId>
       <version>${commons-io.version}</version>
       <scope>test</scope>
+    </dependency>
+    <dependency>
+      <!-- Generates TPC-DS data for the tests of hydromatic/morel#502. -->
+      <groupId>io.trino.tpcds</groupId>
+      <artifactId>tpcds</artifactId>
+      <version>${tpcds.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <!-- Only the command line uses it; Morel calls the library. -->
+          <groupId>io.airlift</groupId>
+          <artifactId>airline</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>net.hydromatic</groupId>
@@ -454,6 +476,9 @@ License.
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven-surefire-plugin.version}</version>
+        <configuration>
+          <argLine>${surefire.jvmArgs}</argLine>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
@@ -763,7 +788,7 @@ License.
             <version>${maven-surefire-plugin.version}</version>
             <configuration>
               <!-- Arrow's memory management needs this on JDK 9+. -->
-              <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED</argLine>
+              <argLine>${surefire.jvmArgs} --add-opens=java.base/java.nio=ALL-UNNAMED</argLine>
             </configuration>
           </plugin>
         </plugins>
