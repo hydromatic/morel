@@ -55,6 +55,8 @@ import net.hydromatic.morel.tpcds.TpcdsChecker;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceAccessMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -74,6 +76,15 @@ public class ScriptTest {
           .put("script/logic.smli", 15)
           .build();
 
+  /**
+   * Lock that each script holds, shared, while it runs, and that a TPC-DS
+   * script holds alone. A TPC-DS script uses every core and gigabytes of memory
+   * for minutes; run beside the other scripts, it slowed the slowest of them,
+   * {@code wordle.smli}, past its timeout.
+   */
+  private static final String SCRIPTS =
+      "net.hydromatic.morel.ScriptTest.scripts";
+
   public ScriptTest() {}
 
   /** For {@link ParameterizedTest} runner. */
@@ -88,6 +99,7 @@ public class ScriptTest {
   @ParameterizedTest
   @MethodSource("data")
   @Timeout(60)
+  @ResourceLock(value = SCRIPTS, mode = ResourceAccessMode.READ)
   void test(String path) throws Exception {
     final Set<String> conditions = checkRequires(path);
     if (conditions.contains("spark")) {
@@ -126,6 +138,7 @@ public class ScriptTest {
    */
   @Test
   @Timeout(1800)
+  @ResourceLock(SCRIPTS)
   void testScriptTpcds() throws Exception {
     assumeTrue(holds("tpcds"), "requires tpcds");
     checkTpcds("script/tpcds-10m.smli", false);
@@ -144,6 +157,7 @@ public class ScriptTest {
    */
   @Test
   @Timeout(3600)
+  @ResourceLock(SCRIPTS)
   void testScriptTpcdsSpark() throws Exception {
     assumeTrue(holds("tpcds"), "requires tpcds");
     assumeTrue(holds("spark"), "requires spark");
