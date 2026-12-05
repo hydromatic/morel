@@ -322,6 +322,14 @@ succ (~ 3);
 ~{a=3, b=true}.a;
 > val it = ~3 : int
 
+(* A lexical error (here, a stray backslash) is reported as a positioned
+ * error and does not crash the shell; the next statement still runs. *)
+1 \ 2;
+> stdIn:1.3-1.3 Lexical error at line 1, column 3.  Encountered: '\\' (92),
+>   raised at: stdIn:1.3-1.3
+1 + 2;
+> val it = 3 : int
+
 (* Identifiers ---------------------------------------------------- *)
 
 val x = 1

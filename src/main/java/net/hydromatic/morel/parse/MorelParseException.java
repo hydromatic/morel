@@ -28,7 +28,11 @@ public class MorelParseException extends RuntimeException
   private final Pos pos;
 
   MorelParseException(Throwable cause, Pos pos) {
-    super(clean(cause.getMessage()), cause);
+    this(cause, cause.getMessage(), pos);
+  }
+
+  MorelParseException(Throwable cause, @Nullable String message, Pos pos) {
+    super(clean(message), cause);
     this.pos = pos;
   }
 

@@ -19,6 +19,7 @@
 package net.hydromatic.morel.parse;
 
 import static com.google.common.base.Preconditions.checkArgument;
+import static java.lang.String.format;
 
 import com.google.common.collect.ImmutableSet;
 import java.util.Set;
@@ -50,6 +51,27 @@ public final class Parsers {
       }
     }
     return Pos.ZERO;
+  }
+
+  /**
+   * Returns a parse-error message (e.g. "Lexical error at line 10, column 3"),
+   * with each line number adjusted by {@code lineOffset}, so that it counts
+   * from the start of the statement.
+   */
+  public static @Nullable String relativize(
+      @Nullable String message, int lineOffset) {
+    if (message == null || lineOffset == 0) {
+      return message;
+    }
+    final Matcher matcher = LEXICAL_POS.matcher(message);
+    final StringBuffer buf = new StringBuffer();
+    while (matcher.find()) {
+      final int line = Integer.parseInt(matcher.group(1)) - lineOffset;
+      matcher.appendReplacement(
+          buf, format("line %d, column %s", line, matcher.group(2)));
+    }
+    matcher.appendTail(buf);
+    return buf.toString();
   }
 
   /** Characters that may make up a symbolic identifier, such as {@code <=}. */

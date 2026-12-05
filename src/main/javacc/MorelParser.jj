@@ -44,6 +44,7 @@ import com.google.common.collect.ImmutableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -116,15 +117,43 @@ public class MorelParserImpl implements MorelParser
 
   @Override
   public MorelParseException wrap(Throwable x) {
+    // The message gives a line number in the whole input; make it count
+    // from the start of the statement, as the position does.
+    final String message = Parsers.relativize(x.getMessage(), lineOffset);
     if (x instanceof ParseException) {
       ParseException e = (ParseException) x;
-      return new MorelParseException(e, pos(e.currentToken.next));
+      return new MorelParseException(e, message, pos(e.currentToken.next));
     }
     // A lexical error is a TokenMgrError, an Error rather than an Exception, so
     // catch it (and any other Error) here rather than letting it crash the
     // shell.
     return new MorelParseException(
-        x, Parsers.lexicalPos(x.getMessage(), file, lineOffset));
+        x, message, Parsers.lexicalPos(x.getMessage(), file, lineOffset));
+  }
+
+  /** After a parse error, skips the rest of the statement: every token up
+   * to and including the next semicolon, or to the end of input. Skips any
+   * character that is not part of a token. */
+  public void skipStatement() {
+    for (;;) {
+      final Token t;
+      try {
+        t = getNextToken();
+      } catch (Error e) {
+        // A lexical error. The token manager has backed up to the character
+        // that it could not match; skip that character, or stop at the end
+        // of input.
+        try {
+          jj_input_stream.readChar();
+        } catch (IOException e2) {
+          return;
+        }
+        continue;
+      }
+      if (t.kind == SEMICOLON || t.kind == EOF) {
+        return;
+      }
+    }
   }
 
   /** As {@link #statementEof()}, but wraps any exception as a

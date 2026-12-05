@@ -625,9 +625,17 @@ public class Main {
           if (message != null && message.startsWith("Encountered \"<EOF>\" ")) {
             break;
           }
+          if (e instanceof MorelParseException) {
+            // Skip the rest of the statement, so that parsing resumes at the
+            // next one.
+            parser.skipStatement();
+          }
           String code = in2.flush();
+          if (main.idempotent && code.startsWith("\n")) {
+            code = code.substring(1);
+          }
           if (main.echo) {
-            outLines.accept(code);
+            echoLines.accept(code);
           }
           outLines.accept(e.description());
           ++errorCount;
