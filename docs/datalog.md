@@ -270,6 +270,7 @@ Datalog.execute : string -> 'a variant
 - Single output: `{relation: element_type list} variant`
 - Multiple outputs: `{rel1: type1 list, rel2: type2 list, ...} variant`
 - No outputs: `unit variant`
+- Invalid program: `string variant`, the error message
 
 **Example**:
 

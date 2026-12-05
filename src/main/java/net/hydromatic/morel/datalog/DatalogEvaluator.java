@@ -50,6 +50,7 @@ import net.hydromatic.morel.eval.Session;
 import net.hydromatic.morel.eval.Variant;
 import net.hydromatic.morel.parse.MorelParserImpl;
 import net.hydromatic.morel.type.Binding;
+import net.hydromatic.morel.type.PrimitiveType;
 import net.hydromatic.morel.type.RecordType;
 import net.hydromatic.morel.type.Type;
 import net.hydromatic.morel.type.TypeSystem;
@@ -164,11 +165,16 @@ public class DatalogEvaluator {
    *
    * @param program the Datalog program source code
    * @param session the Morel session
-   * @return variant containing structured data for output relations
-   * @throws DatalogException if the program is invalid
+   * @return variant containing structured data for output relations, or, if the
+   *     program is invalid, a variant containing the error message as a string
    */
   public static Variant execute(String program, Session session) {
-    DatalogEvaluator evaluator = compile(program, session);
+    final DatalogEvaluator evaluator;
+    try {
+      evaluator = compile(program, session);
+    } catch (DatalogException e) {
+      return Variant.of(PrimitiveType.STRING, requireNonNull(e.getMessage()));
+    }
     return evaluator.executeCompiled();
   }
 
@@ -250,10 +256,10 @@ public class DatalogEvaluator {
       final String fileName = input.effectiveFileName();
       final File ioFile = new File(baseDir, fileName);
       if (!ioFile.exists()) {
+        // The message names the file as the program does, not the path it
+        // resolved to, so that it does not depend on the directory.
         throw new DatalogException(
-            format(
-                "Input file not found: %s (resolved to %s)",
-                fileName, ioFile.getAbsolutePath()));
+            format("Input file not found: %s", fileName));
       }
 
       // lint:skip 2

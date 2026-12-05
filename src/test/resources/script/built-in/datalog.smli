@@ -209,10 +209,17 @@ Datalog.execute ".decl edge(x:int, y:int)
 edge(1,2). edge(2,3).";
 > val it = () : unit variant
 
+(*) Execute: parse failure surfaces an ERROR variant.
+Datalog.execute ".decl edge(x:int";
+> val it =
+>   "Parse error: Encountered \"<EOF>\" at line 1, column 16.\nWas expecting one of:\n    \")\" ...\n    \",\" ...\n    "
+>   : string variant
+
 (*) Execute: analysis failure surfaces an ERROR variant.
 Datalog.execute ".decl edge(x:int, y:int)
 edge(1,2,3).";
-> net.hydromatic.morel.datalog.DatalogException: Compilation error: Atom edge/3 does not match declaration edge/2
+> val it = "Compilation error: Atom edge/3 does not match declaration edge/2"
+>   : string variant
 
 (*) Method-style call also works.
 ".decl edge(x:int, y:int)
@@ -264,5 +271,12 @@ Datalog.execute ".decl dept(deptno:int, dname:string, loc:string)
 >          {deptno=30,dname="SALES",loc="CHICAGO"},
 >          {deptno=40,dname="OPERATIONS",loc="BOSTON"}]}
 >   : {dept:{deptno:int, dname:string, loc:string} list} variant
+
+(*) .input directive: missing file surfaces a helpful error.
+Datalog.execute ".decl dept(deptno:int, dname:string, loc:string)
+.input dept \"data/scott/missing.csv\"
+.output dept";
+> val it = "Compilation error: Input file not found: data/scott/missing.csv"
+>   : string variant
 
 (*) End datalog.smli
