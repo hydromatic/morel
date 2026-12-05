@@ -27,13 +27,23 @@ fun f 1 = 0;
 f 1;
 > val it = 0 : int
 f 2;
-> uncaught exception Bind [nonexhaustive binding failure]
+> uncaught exception Match [nonexhaustive match failure]
 >   raised at: stdIn:1.5-1.12
 
 (*) 'val' with a non-exhaustive pattern raises 'Bind'.
 val (1, x) = (2, 3);
 > uncaught exception Bind [nonexhaustive binding failure]
 >   raised at: stdIn:1.5-1.20
+
+(* A function defined by 'fn', like one defined by 'fun' (such as 'f'
+ * above), raises 'Match' when applied to a value that it does not match. *)
+val g1 = fn (1, x) => 3;
+> stdIn:1.10-1.24 Warning: match nonexhaustive
+>   raised at: stdIn:1.10-1.24
+> val g1 = fn : int * 'a -> int
+g1 (2, 3);
+> uncaught exception Match [nonexhaustive match failure]
+>   raised at: stdIn:1.10-1.24
 
 (*) Warning: match nonexhaustive, twice
 fun f x =
@@ -51,7 +61,7 @@ fun f x =
 f 1;
 > val it = 3 : int
 f 2;
-> uncaught exception Bind [nonexhaustive binding failure]
+> uncaught exception Match [nonexhaustive match failure]
 >   raised at: stdIn:3.9-3.16
 
 (*) Error: match redundant and nonexhaustive
@@ -88,6 +98,17 @@ name Red;
 > val it = "red" : string
 name Blue;
 > val it = "blue" : string
+
+(*) Non-exhaustive match on a user-defined datatype
+fun warm Red = true;
+> stdIn:1.5-1.20 Warning: match nonexhaustive
+>   raised at: stdIn:1.5-1.20
+> val warm = fn : color -> bool
+warm Red;
+> val it = true : bool
+warm Green;
+> uncaught exception Match [nonexhaustive match failure]
+>   raised at: stdIn:1.5-1.20
 
 (* The Ackermann-Péter function
  * See "Recursion Equations as a Programming Language", D A Turner 1982 *)

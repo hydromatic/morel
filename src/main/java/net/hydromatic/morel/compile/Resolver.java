@@ -2450,7 +2450,8 @@ public class Resolver {
                 pos,
                 resultExp.type,
                 id,
-                ImmutableList.of(core.match(pos, pat, resultExp))));
+                ImmutableList.of(core.match(pos, pat, resultExp)),
+                true));
       }
     }
   }

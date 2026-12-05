@@ -269,7 +269,7 @@ public class Closure {
         }
         stack.restore(armTop);
       }
-      throw new MorelRuntimeException(BuiltInExn.BIND, matchCode.pos);
+      throw new MorelRuntimeException(matchCode.exn, matchCode.pos);
     }
 
     /**

@@ -450,7 +450,9 @@ public class Compiler {
 
       case CASE:
         final Core.Case case_ = (Core.Case) expression;
-        final Code matchCode = compileMatchList(cx, case_.matchList);
+        final Code matchCode =
+            compileMatchListImpl(
+                cx, case_.matchList, false, exn(case_), case_.pos());
         argCode = compile(cx, case_.exp);
         return Codes.apply(matchCode, argCode);
 
@@ -1251,7 +1253,17 @@ public class Compiler {
    * @return Code for match
    */
   private Code compileMatchList(Context cx, List<Core.Match> matchList) {
-    return compileMatchListImpl(cx, matchList, false);
+    return compileMatchListImpl(
+        cx, matchList, false, BuiltInExn.MATCH, last(matchList).pos());
+  }
+
+  /**
+   * Returns the exception that a {@code case} raises if no arm matches: {@code
+   * Bind} if it is the desugaring of a {@code val} binding, otherwise {@code
+   * Match}.
+   */
+  private static BuiltInExn exn(Core.Case case_) {
+    return case_.bind ? BuiltInExn.BIND : BuiltInExn.MATCH;
   }
 
   /**
@@ -1271,7 +1283,9 @@ public class Compiler {
 
       case CASE:
         final Core.Case case_ = (Core.Case) expression;
-        final Code matchCode = compileMatchListTail(cx, case_.matchList);
+        final Code matchCode =
+            compileMatchListImpl(
+                cx, case_.matchList, true, exn(case_), case_.pos());
         final Code argCode = compile(cx, case_.exp);
         return Codes.tailApply(matchCode, argCode);
 
@@ -1310,7 +1324,8 @@ public class Compiler {
 
   /** Compiles a match list where each arm is in tail position. */
   private Code compileMatchListTail(Context cx, List<Core.Match> matchList) {
-    return compileMatchListImpl(cx, matchList, true);
+    return compileMatchListImpl(
+        cx, matchList, true, BuiltInExn.MATCH, last(matchList).pos());
   }
 
   /**
@@ -1322,9 +1337,15 @@ public class Compiler {
    * @param cx Outer compile context
    * @param matchList The match arms to compile
    * @param tailPos Whether the arm bodies are in tail position
+   * @param exn Exception to raise if no arm matches
+   * @param pos Position at which to raise it
    */
   private Code compileMatchListImpl(
-      Context cx, List<Core.Match> matchList, boolean tailPos) {
+      Context cx,
+      List<Core.Match> matchList,
+      boolean tailPos,
+      BuiltInExn exn,
+      Pos pos) {
     // Stack-mode: collect variables currently live in the outer stack layout.
     // These become the captured variables in the new StackClosure.
     // We use a LinkedHashMap to maintain a stable insertion order.
@@ -1401,7 +1422,8 @@ public class Compiler {
         cx.recPeers.size(),
         patCodes.immutable(),
         capacity,
-        last(matchList).pos());
+        pos,
+        exn);
   }
 
   /**

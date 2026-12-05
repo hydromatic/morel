@@ -1258,17 +1258,25 @@ public abstract class Codes {
 
     final Pos pos;
 
+    /**
+     * Exception raised when no pattern matches: {@link BuiltInExn#BIND} for the
+     * desugaring of a {@code val} binding, otherwise {@link BuiltInExn#MATCH}.
+     */
+    final BuiltInExn exn;
+
     public StackMatchCode(
         int[] captureOffsets,
         int recPeerCount,
         ImmutablePairList<Core.Pat, Code> patCodes,
         int capacity,
-        Pos pos) {
+        Pos pos,
+        BuiltInExn exn) {
       this.captureOffsets = captureOffsets;
       this.recPeerCount = recPeerCount;
       this.patCodes = patCodes;
       this.capacity = capacity;
       this.pos = pos;
+      this.exn = exn;
     }
 
     @Override

@@ -1827,10 +1827,23 @@ public class Core {
     public final Exp exp;
     public final List<Match> matchList;
 
-    Case(Pos pos, Type type, Exp exp, ImmutableList<Match> matchList) {
+    /**
+     * Whether this is the desugaring of a {@code val} binding, such as {@code
+     * let val (x, y) = e in b end}; if no arm matches, it raises {@code Bind}
+     * rather than {@code Match}.
+     */
+    public final boolean bind;
+
+    Case(
+        Pos pos,
+        Type type,
+        Exp exp,
+        ImmutableList<Match> matchList,
+        boolean bind) {
       super(pos, Op.CASE, type);
       this.exp = exp;
       this.matchList = matchList;
+      this.bind = bind;
     }
 
     @Override
@@ -1871,7 +1884,7 @@ public class Core {
     public Case copy(Exp exp, List<Match> matchList) {
       return exp == this.exp && matchList.equals(this.matchList)
           ? this
-          : core.caseOf(pos, type, exp, matchList);
+          : core.caseOf(pos, type, exp, matchList, bind);
     }
   }
 

@@ -508,7 +508,20 @@ public enum CoreBuilder {
       Type type,
       Core.Exp exp,
       Iterable<? extends Core.Match> matchList) {
-    return new Core.Case(pos, type, exp, ImmutableList.copyOf(matchList));
+    return caseOf(pos, type, exp, matchList, false);
+  }
+
+  /**
+   * Creates a {@code case} expression; if {@code bind}, it is the desugaring of
+   * a {@code val} binding, and raises {@code Bind} if no arm matches.
+   */
+  public Core.Case caseOf(
+      Pos pos,
+      Type type,
+      Core.Exp exp,
+      Iterable<? extends Core.Match> matchList,
+      boolean bind) {
+    return new Core.Case(pos, type, exp, ImmutableList.copyOf(matchList), bind);
   }
 
   /** Creates a builder that builds a query, step by step, as a tree. */
@@ -572,7 +585,8 @@ public enum CoreBuilder {
         ifTrue.type,
         condition,
         ImmutableList.of(
-            match(pos, truePat, ifTrue), match(pos, boolWildcardPat, ifFalse)));
+            match(pos, truePat, ifTrue), match(pos, boolWildcardPat, ifFalse)),
+        false);
   }
 
   public Core.Raise raise(Pos pos, Type type, Core.Exp exp) {
