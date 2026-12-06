@@ -2683,6 +2683,10 @@ from i in [2, 1, 2, 2, 2, 3] except [2, 2, 4], [2, 2, 2];
 from i in [1,2,3,4,5,1,5,1,2] except [2,4];
 > val it = [1,3,5,1,5,1,2] : int list
 
+from i in [1,2,3,2] group {j = i mod 2} compute {z = elements, one = 1};
+> val it = [{j=1,one=1,z=[1,3]},{j=0,one=1,z=[2,2]}]
+>   : {j:int, one:int, z:int list} list
+
 from i in [1,2,3] except [4,5];
 > val it = [1,2,3] : int list
 
