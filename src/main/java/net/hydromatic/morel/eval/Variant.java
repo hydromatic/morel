@@ -30,6 +30,7 @@ import static net.hydromatic.morel.util.Static.skip;
 import static net.hydromatic.morel.util.Static.transformEager;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Ordering;
 import java.util.Iterator;
@@ -75,6 +76,11 @@ import org.jspecify.annotations.Nullable;
 public class Variant extends AbstractImmutableList<Object> {
   private static final Variant UNIT_VARIANT =
       new Variant(PrimitiveType.UNIT, Unit.INSTANCE);
+
+  /** Names of the collection datatypes other than {@code list}. */
+  private static final ImmutableSet<String> COLLECTION_NAMES =
+      ImmutableSet.of(
+          BuiltIn.Eqtype.BAG.mlName(), BuiltIn.Eqtype.VECTOR.mlName());
 
   public final Type type;
   public final Object value;
@@ -268,13 +274,17 @@ public class Variant extends AbstractImmutableList<Object> {
     // Apply the substitution to the datatype to get the result type.
     // Build type args list in order by type variable ordinal, using the
     // substituted type if available, otherwise the original type variable.
+    // A type variable that the argument does not determine is numbered
+    // afresh, in order, so that "CONSTRUCT ("INL", INT 1)" has type
+    // "(int,'a) either", not "(int,'b) either".
     final ImmutableList.Builder<Type> typeArgsBuilder = ImmutableList.builder();
+    int freeCount = 0;
     for (int i = 0; i < typeCon.dataType.arguments.size(); i++) {
       final Type substitutedType = substitution.get(i);
       typeArgsBuilder.add(
           substitutedType != null
               ? substitutedType
-              : typeCon.dataType.arguments.get(i));
+              : typeSystem.typeVariable(freeCount++));
     }
     final Type resultType =
         typeCon.dataType.substitute(typeSystem, typeArgsBuilder.build());
@@ -603,17 +613,64 @@ public class Variant extends AbstractImmutableList<Object> {
   }
 
   private static @Nullable Type commonElementType(List<Variant> list) {
-    if (list.isEmpty()) {
-      return null;
-    }
-    Type commonType = list.get(0).type;
-    for (int i = 1; i < list.size(); i++) {
-      final Type currentType = list.get(i).type;
-      if (!commonType.equals(currentType)) {
+    // An empty collection whose element type is unknown, such as "LIST []"
+    // (whose type is "variant list"), fits any collection of its kind; so
+    // "[LIST [STRING "a"], LIST []]" is a "string list list".
+    Type commonType = null;
+    for (Variant variant : list) {
+      if (isEmptyUnrefined(variant)) {
+        continue;
+      }
+      if (commonType == null) {
+        commonType = variant.type;
+      } else if (!commonType.equals(variant.type)) {
         return null; // No common type
       }
     }
+    if (commonType == null) {
+      return list.isEmpty() ? null : list.get(0).type;
+    }
+    for (Variant variant : list) {
+      if (isEmptyUnrefined(variant)
+          && !sameCollectionKind(variant.type, commonType)) {
+        return null;
+      }
+    }
     return commonType;
+  }
+
+  /**
+   * Returns whether a variant is an empty list, bag or vector whose element
+   * type is {@code variant}, that is, unknown.
+   */
+  private static boolean isEmptyUnrefined(Variant variant) {
+    if (!(variant.value instanceof List)
+        || !((List<?>) variant.value).isEmpty()) {
+      return false;
+    }
+    final Type elementType;
+    if (variant.type instanceof ListType) {
+      elementType = ((ListType) variant.type).elementType;
+    } else if (variant.type instanceof DataType
+        && ((DataType) variant.type).arguments.size() == 1
+        && COLLECTION_NAMES.contains(((DataType) variant.type).name)) {
+      elementType = ((DataType) variant.type).arguments.get(0);
+    } else {
+      return false;
+    }
+    return elementType instanceof DataType
+        && ((DataType) elementType)
+            .name.equals(BuiltIn.Datatype.VARIANT.mlName());
+  }
+
+  /** Returns whether two types are collections of the same kind. */
+  private static boolean sameCollectionKind(Type type0, Type type1) {
+    if (type0 instanceof ListType) {
+      return type1 instanceof ListType;
+    }
+    return type0 instanceof DataType
+        && type1 instanceof DataType
+        && ((DataType) type0).name.equals(((DataType) type1).name);
   }
 
   /**

@@ -57,7 +57,7 @@ RECORD [("x", INT 1)];
 CONSTANT "LESS";
 > val it = LESS : order variant
 CONSTRUCT ("INL", INT 1);
-> val it = INL 1 : (int,'b) either variant
+> val it = INL 1 : (int,'a) either variant
 
 (*) Variant.print : variant -> string
 Variant.print;
