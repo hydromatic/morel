@@ -52,6 +52,7 @@ import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -270,6 +271,10 @@ public class TypeResolver {
    */
   private final Map<Ast.Id, BindTypeEnv> localIds = new IdentityHashMap<>();
 
+  /** Identifiers that are the function of an application, such as "abs x". */
+  private final Set<Ast.Id> appliedIds =
+      Collections.newSetFromMap(new IdentityHashMap<>());
+
   /**
    * The expression of each variable that a {@code val} in a {@code let} binds,
    * by the environment that binds it. Cleared at the start of each attempt.
@@ -442,6 +447,7 @@ public class TypeResolver {
     unresolvedRecords.clear();
     localIds.clear();
     localExps.clear();
+    appliedIds.clear();
     terms.clear();
     map.clear();
     actionMap.clear();
@@ -4110,6 +4116,7 @@ public class TypeResolver {
     }
     final Ast.Id id = (Ast.Id) fn;
     if (!e.hasOverloaded(id.name)) {
+      appliedIds.add(id);
       return deduceExpType(e, fn, vFn);
     }
     // "apply" is "f arg" and has type "v";
@@ -6276,6 +6283,17 @@ public class TypeResolver {
     final @Nullable BindTypeEnv binder = localBinder(e, id.name);
     if (binder != null) {
       localIds.put(id, binder);
+    }
+    if (binder == null
+        && id.name.equals(BuiltIn.ABS.mlName)
+        && !appliedIds.contains(id)) {
+      // "abs", used as a value, is int -> int unless its use says otherwise,
+      // like "op ~"; but not if a declaration has shadowed it. (When "abs" is
+      // applied, its argument decides.)
+      final Binding binding = env.getOpt(id.name);
+      if (binding != null && binding.builtIn) {
+        preferredOverload(BuiltIn.ABS, v);
+      }
     }
     return reg(id, v, term);
   }

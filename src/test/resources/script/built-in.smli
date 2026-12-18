@@ -239,7 +239,7 @@ String.`^`;
 
 (* "val abs : int -> int" maps to "Int.abs"; overloaded for real *)
 abs;
-> val it = fn : 'a -> 'a
+> val it = fn : int -> int
 Int.abs;
 > val it = fn : int -> int
 abs ~3;
@@ -691,9 +691,10 @@ op ~;
 ~ (decimal "1.5");
 > val it = ~1.5 : decimal
 
-(* "abs" : a function (not an operator), numeric (int, real, decimal). *)
+(* "abs" : a function (not an operator), numeric (int, real, decimal).
+ * Used as a value, as in SML, it defaults to "int". *)
 abs;
-> val it = fn : 'a -> 'a
+> val it = fn : int -> int
 abs ~5;
 > val it = 5 : int
 abs ~5.0;
