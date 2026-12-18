@@ -96,7 +96,13 @@ public class MorelParserImpl implements MorelParser
 
   public void zero(String file) {
     this.file = file;
-    if (jj_input_stream.bufpos >= 0) {
+    if (token.next != null) {
+      // The statement's first token has been read ahead (by
+      // nextTokenPos), and the stream is now at its end; if it spans
+      // lines (a multi-line string), the stream's line is not the
+      // statement's first line.
+      this.lineOffset = token.next.beginLine - 1;
+    } else if (jj_input_stream.bufpos >= 0) {
       this.lineOffset = jj_input_stream.bufline[jj_input_stream.bufpos] - 1;
     }
   }

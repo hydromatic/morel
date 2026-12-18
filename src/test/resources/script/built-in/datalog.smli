@@ -221,12 +221,14 @@ edge(1,2,3).";
 > val it = "Compilation error: Atom edge/3 does not match declaration edge/2"
 >   : string variant
 
-(*) Method-style call also works.
+(* "validate" is not a method (its argument is a string, not a type of
+ * the Datalog structure), so a method-style call fails. The error's
+ * position spans the string's three lines. *)
 ".decl edge(x:int, y:int)
 edge(1,2).
 .output edge".validate ();
-> stdIn:-1.1-1.14 Error: reference to field validate of non-record type string
->   raised at: stdIn:-1.1-1.14
+> stdIn:1.1-3.14 Error: reference to field validate of non-record type string
+>   raised at: stdIn:1.1-3.14
 
 (*) Execute: transitive closure (recursive rule).
 Datalog.execute ".decl edge(x:int, y:int)
