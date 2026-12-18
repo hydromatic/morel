@@ -18,8 +18,16 @@
  */
 package net.hydromatic.morel.ast;
 
+import static java.lang.String.format;
+import static net.hydromatic.morel.ast.AstBuilder.ast;
+import static net.hydromatic.morel.parse.Parsers.appendId;
+import static net.hydromatic.morel.parse.Parsers.charToString;
+import static net.hydromatic.morel.parse.Parsers.stringToString;
+
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Produces a parenthesized S-expression dump of an {@link AstNode}.
@@ -29,10 +37,15 @@ import java.util.Locale;
  * scripts via {@code Sys.parseTree}. It is not intended to be re-parsable; use
  * {@link AstNode#unparse} for that.
  *
- * <p>Each non-leaf node is rendered as {@code (kind child1 child2 ...)} where
- * {@code kind} is the lowercase name of the node's {@link
- * net.hydromatic.morel.ast.Op}. Leaves (literals, identifiers, type variables)
- * are rendered atomically.
+ * <p>Each node is rendered as {@code (kind child1 child2 ...)}, where {@code
+ * kind} is the name of the node's {@link Op} in camel case ({@code INT_LITERAL}
+ * is {@code intLiteral}, {@code CONS_PAT} is {@code consPat}). Every child is
+ * itself rendered as a node, except for names ({@code (id x)}, {@code
+ * (namedType list (namedType int))}), the values of literals, and the labels of
+ * records. A name or label that is not a plain identifier is in back-ticks, and
+ * a string or character is written as a literal, with escapes, so that a dump
+ * is one line. A node is never rendered as its source text; a kind of node that
+ * the dumper does not know is an error.
  */
 public class AstDumper {
   private AstDumper() {}
@@ -40,452 +53,472 @@ public class AstDumper {
   /** Returns an S-expression dump of {@code node}. */
   public static String dump(AstNode node) {
     final StringBuilder b = new StringBuilder();
-    dump(b, node);
+    new AstDumper().dump(b, node);
     return b.toString();
   }
 
-  private static void dump(StringBuilder b, Object node) {
-    if (node == null) {
-      b.append("nil");
-      return;
+  /**
+   * Returns the kind of a node: the name of its {@link Op} in camel case.
+   *
+   * <p>A {@link Ast.TypeBind} and a {@link Ast.DatatypeBind} have the {@link
+   * Op} of the declaration that contains them, so their kinds are given here.
+   */
+  private static String kind(AstNode node) {
+    if (node instanceof Ast.TypeBind) {
+      return "typeBind";
     }
-    if (dumpLeaf(b, node)) {
-      return;
+    if (node instanceof Ast.DatatypeBind) {
+      return "datatypeBind";
     }
-    if (dumpExp(b, node)) {
-      return;
+    return kind(node.op);
+  }
+
+  /** Returns the name of an {@link Op} in camel case, e.g. "intLiteral". */
+  static String kind(Op op) {
+    return kind(op.name());
+  }
+
+  /** Writes {@code node}, preceded by a space. */
+  private void arg(StringBuilder b, @Nullable Object node) {
+    if (node != null) {
+      b.append(' ');
+      dump(b, node);
     }
-    if (dumpType(b, node)) {
-      return;
+  }
+
+  /** Writes each of {@code nodes}, each preceded by a space. */
+  private void args(StringBuilder b, List<?> nodes) {
+    for (Object node : nodes) {
+      arg(b, node);
     }
-    if (dumpPat(b, node)) {
-      return;
-    }
-    if (dumpDecl(b, node)) {
-      return;
-    }
-    // Fallback: opName plus the node's unparsed source text. This keeps the
-    // dumper functional for AST shapes we haven't enumerated above; the
-    // dump is still parenthesized and identifiable.
+  }
+
+  private void dump(StringBuilder b, Object node) {
     if (node instanceof AstNode) {
-      final AstNode n = (AstNode) node;
-      b.append('(').append(opName(n.op)).append(' ').append(n).append(')');
+      b.append('(').append(kind((AstNode) node));
+      body(b, (AstNode) node);
+      b.append(')');
+    } else if (node instanceof Ast.RangeListItem) {
+      final Ast.RangeListItem item = (Ast.RangeListItem) node;
+      b.append("(rangeListItem ").append(kind(item.kind.name()));
+      arg(b, item.lo);
+      arg(b, item.hi);
+      b.append(')');
+    } else {
+      throw new IllegalArgumentException(format("cannot dump %s", node));
+    }
+  }
+
+  /** Converts an upper-case name, such as "AT_LEAST", to camel case. */
+  private static String kind(String name) {
+    final String[] words = name.toLowerCase(Locale.ROOT).split("_");
+    final StringBuilder b = new StringBuilder(words[0]);
+    for (int i = 1; i < words.length; i++) {
+      b.append(Character.toUpperCase(words[i].charAt(0)))
+          .append(words[i].substring(1));
+    }
+    return b.toString();
+  }
+
+  /** Writes what follows the kind of {@code node}: its children. */
+  private void body(StringBuilder b, AstNode node) {
+    if (bodyLeaf(b, node)
+        || bodyExp(b, node)
+        || bodyQuery(b, node)
+        || bodyPat(b, node)
+        || bodyType(b, node)
+        || bodyDecl(b, node)) {
       return;
     }
-    b.append(node);
+    throw new IllegalArgumentException(
+        format("cannot dump %s: %s", node.getClass().getSimpleName(), node));
   }
 
-  /**
-   * Dumps simple leaf nodes (literals, ids, wildcards). Returns true if
-   * matched.
-   */
-  private static boolean dumpLeaf(StringBuilder b, Object node) {
+  private boolean bodyLeaf(StringBuilder b, AstNode node) {
     if (node instanceof Ast.Literal) {
-      dumpLiteral(b, (Ast.Literal) node);
-      return true;
+      literal(b, (Ast.Literal) node, ((Ast.Literal) node).value);
+    } else if (node instanceof Ast.LiteralPat) {
+      literal(b, node, ((Ast.LiteralPat) node).value);
+    } else if (node instanceof Ast.Id) {
+      name(b, ((Ast.Id) node).name);
+    } else if (node instanceof Ast.IdPat) {
+      name(b, ((Ast.IdPat) node).name);
+    } else if (node instanceof Ast.TyVar) {
+      b.append(' ').append(((Ast.TyVar) node).name);
+    } else if (node instanceof Ast.OpSection) {
+      name(b, ((Ast.OpSection) node).name);
+    } else if (node instanceof Ast.RecordSelector) {
+      final Ast.RecordSelector s = (Ast.RecordSelector) node;
+      name(b, s.name);
+      if (s.safe) {
+        b.append(" safe");
+      }
+    } else if (node instanceof Ast.WildcardPat
+        || node instanceof Ast.Current
+        || node instanceof Ast.Elements
+        || node instanceof Ast.Ordinal
+        || node instanceof Ast.Distinct
+        || node instanceof Ast.Unorder) {
+      // no children
+    } else {
+      return false;
     }
-    if (node instanceof Ast.LiteralPat) {
-      final Ast.LiteralPat lp = (Ast.LiteralPat) node;
-      b.append('(')
-          .append(opName(lp.op))
-          .append(' ')
-          .append(lp.value)
-          .append(')');
-      return true;
-    }
-    if (node instanceof Ast.Id) {
-      b.append("(id ").append(((Ast.Id) node).name).append(')');
-      return true;
-    }
-    if (node instanceof Ast.IdPat) {
-      b.append("(idPat ").append(((Ast.IdPat) node).name).append(')');
-      return true;
-    }
-    if (node instanceof Ast.WildcardPat) {
-      b.append("wildcard");
-      return true;
-    }
-    if (node instanceof Ast.TyVar) {
-      b.append("(tyVar ").append(((Ast.TyVar) node).name).append(')');
-      return true;
-    }
-    return false;
+    return true;
   }
 
-  /** Dumps expression nodes. Returns true if matched. */
-  private static boolean dumpExp(StringBuilder b, Object node) {
+  private boolean bodyExp(StringBuilder b, AstNode node) {
     if (node instanceof Ast.InfixCall) {
-      final Ast.InfixCall c = (Ast.InfixCall) node;
-      b.append('(').append(opName(c.op)).append(' ');
-      dump(b, c.a0);
-      b.append(' ');
-      dump(b, c.a1);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.PrefixCall) {
-      final Ast.PrefixCall c = (Ast.PrefixCall) node;
-      b.append('(').append(opName(c.op)).append(' ');
-      dump(b, c.a);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.Apply) {
-      final Ast.Apply a = (Ast.Apply) node;
-      b.append("(apply ");
-      dump(b, a.fn);
-      b.append(' ');
-      dump(b, a.arg);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.AnnotatedExp) {
-      final Ast.AnnotatedExp a = (Ast.AnnotatedExp) node;
-      b.append("(annotatedExp ");
-      dump(b, a.exp);
-      b.append(' ');
-      dump(b, a.type);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.Tuple) {
-      sexp(b, "tuple", ((Ast.Tuple) node).args);
-      return true;
-    }
-    if (node instanceof Ast.ListExp) {
-      sexp(b, "list", ((Ast.ListExp) node).args);
-      return true;
-    }
-    if (node instanceof Ast.Record) {
-      dumpRecord(b, (Ast.Record) node);
-      return true;
-    }
-    if (node instanceof Ast.If) {
+      arg(b, ((Ast.InfixCall) node).a0);
+      arg(b, ((Ast.InfixCall) node).a1);
+    } else if (node instanceof Ast.PrefixCall) {
+      arg(b, ((Ast.PrefixCall) node).a);
+    } else if (node instanceof Ast.Apply) {
+      arg(b, ((Ast.Apply) node).fn);
+      arg(b, ((Ast.Apply) node).arg);
+    } else if (node instanceof Ast.PostfixApp) {
+      final Ast.PostfixApp p = (Ast.PostfixApp) node;
+      arg(b, p.receiver);
+      name(b, p.methodName);
+      arg(b, p.arg);
+    } else if (node instanceof Ast.Aggregate) {
+      arg(b, ((Ast.Aggregate) node).aggregate);
+      arg(b, ((Ast.Aggregate) node).argument);
+    } else if (node instanceof Ast.AnnotatedExp) {
+      arg(b, ((Ast.AnnotatedExp) node).exp);
+      arg(b, ((Ast.AnnotatedExp) node).type);
+    } else if (node instanceof Ast.Cast) {
+      arg(b, ((Ast.Cast) node).exp);
+      arg(b, ((Ast.Cast) node).type);
+    } else if (node instanceof Ast.CheckExp) {
+      arg(b, ((Ast.CheckExp) node).exp);
+      args(b, ((Ast.CheckExp) node).checks);
+    } else if (node instanceof Ast.Tuple) {
+      args(b, ((Ast.Tuple) node).args);
+    } else if (node instanceof Ast.ListExp) {
+      args(b, ((Ast.ListExp) node).args);
+    } else if (node instanceof Ast.RangeList) {
+      args(b, ((Ast.RangeList) node).items);
+    } else if (node instanceof Ast.Record) {
+      record(b, (Ast.Record) node);
+    } else if (node instanceof Ast.If) {
       final Ast.If i = (Ast.If) node;
-      b.append("(if ");
-      dump(b, i.condition);
-      b.append(' ');
-      dump(b, i.ifTrue);
-      b.append(' ');
-      dump(b, i.ifFalse);
-      b.append(')');
-      return true;
+      arg(b, i.condition);
+      arg(b, i.ifTrue);
+      arg(b, i.ifFalse);
+    } else if (node instanceof Ast.Raise) {
+      arg(b, ((Ast.Raise) node).exp);
+    } else if (node instanceof Ast.TypeString) {
+      arg(b, ((Ast.TypeString) node).exp);
+    } else if (node instanceof Ast.AttributedExp) {
+      arg(b, ((Ast.AttributedExp) node).exp);
+      args(b, ((Ast.AttributedExp) node).attributes);
+    } else if (node instanceof Ast.Attribute) {
+      attribute(b, (Ast.Attribute) node);
+    } else if (node instanceof Ast.Let) {
+      args(b, ((Ast.Let) node).decls);
+      arg(b, ((Ast.Let) node).exp);
+    } else if (node instanceof Ast.Fn) {
+      args(b, ((Ast.Fn) node).matchList);
+    } else if (node instanceof Ast.Match) {
+      arg(b, ((Ast.Match) node).pat);
+      arg(b, ((Ast.Match) node).exp);
+    } else if (node instanceof Ast.Case) {
+      arg(b, ((Ast.Case) node).exp);
+      args(b, ((Ast.Case) node).matchList);
+    } else {
+      return false;
     }
-    if (node instanceof Ast.AttributedExp) {
-      final Ast.AttributedExp a = (Ast.AttributedExp) node;
-      b.append("(attributedExp ");
-      dump(b, a.exp);
-      for (Ast.Attribute attr : a.attributes) {
-        b.append(' ');
-        dump(b, attr);
-      }
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.Attribute) {
-      final Ast.Attribute a = (Ast.Attribute) node;
-      final String marker;
-      switch (a.kind) {
-        case EXP:
-          marker = "@";
-          break;
-        case DECL:
-          marker = "@@";
-          break;
-        case FLOATING:
-        default:
-          marker = "@@@";
-          break;
-      }
-      b.append("(attribute ").append(marker).append(a.name);
-      if (a.payload != null) {
-        b.append(' ');
-        dump(b, a.payload);
-      } else if (a.typePayload != null) {
-        b.append(" : ");
-        dump(b, a.typePayload);
-      }
-      b.append(')');
-      return true;
-    }
-    return dumpExp2(b, node);
+    return true;
   }
 
-  private static boolean dumpExp2(StringBuilder b, Object node) {
-    if (node instanceof Ast.Let) {
-      final Ast.Let l = (Ast.Let) node;
-      b.append("(let");
-      for (Ast.Decl d : l.decls) {
-        b.append(' ');
-        dump(b, d);
+  private boolean bodyQuery(StringBuilder b, AstNode node) {
+    if (node instanceof Ast.Query) {
+      args(b, ((Ast.Query) node).steps);
+    } else if (node instanceof Ast.Scan) {
+      final Ast.Scan s = (Ast.Scan) node;
+      arg(b, s.pat);
+      arg(b, s.exp);
+      arg(b, s.condition);
+    } else if (node instanceof Ast.Where) {
+      arg(b, ((Ast.Where) node).exp);
+    } else if (node instanceof Ast.Require) {
+      arg(b, ((Ast.Require) node).exp);
+    } else if (node instanceof Ast.Skip) {
+      arg(b, ((Ast.Skip) node).exp);
+    } else if (node instanceof Ast.Take) {
+      arg(b, ((Ast.Take) node).exp);
+    } else if (node instanceof Ast.Order) {
+      arg(b, ((Ast.Order) node).exp);
+    } else if (node instanceof Ast.Into) {
+      arg(b, ((Ast.Into) node).exp);
+    } else if (node instanceof Ast.Through) {
+      arg(b, ((Ast.Through) node).pat);
+      arg(b, ((Ast.Through) node).exp);
+    } else if (node instanceof Ast.Yield) {
+      arg(b, ((Ast.Yield) node).binder);
+      arg(b, ((Ast.Yield) node).exp);
+    } else if (node instanceof Ast.YieldAll) {
+      arg(b, ((Ast.YieldAll) node).binder);
+      arg(b, ((Ast.YieldAll) node).exp);
+    } else if (node instanceof Ast.SetStep) {
+      final Ast.SetStep s = (Ast.SetStep) node;
+      if (s.distinct) {
+        b.append(" distinct");
       }
-      b.append(' ');
-      dump(b, l.exp);
-      b.append(')');
-      return true;
+      args(b, s.args);
+    } else if (node instanceof Ast.Compute) {
+      arg(b, ((Ast.Compute) node).aggregate);
+    } else if (node instanceof Ast.Group) {
+      final Ast.Group g = (Ast.Group) node;
+      arg(b, g.binder);
+      arg(b, g.group);
+      arg(b, g.aggregate);
+    } else {
+      return false;
     }
-    if (node instanceof Ast.Fn) {
-      sexp(b, "fn", ((Ast.Fn) node).matchList);
-      return true;
-    }
-    if (node instanceof Ast.Match) {
-      final Ast.Match m = (Ast.Match) node;
-      b.append("(match ");
-      dump(b, m.pat);
-      b.append(' ');
-      dump(b, m.exp);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.Case) {
-      final Ast.Case c = (Ast.Case) node;
-      b.append("(case ");
-      dump(b, c.exp);
-      for (Ast.Match m : c.matchList) {
-        b.append(' ');
-        dump(b, m);
-      }
-      b.append(')');
-      return true;
-    }
-    return false;
+    return true;
   }
 
-  /** Dumps type nodes. Returns true if matched. */
-  private static boolean dumpType(StringBuilder b, Object node) {
+  private boolean bodyPat(StringBuilder b, AstNode node) {
+    if (node instanceof Ast.InfixPat) {
+      arg(b, ((Ast.InfixPat) node).p0);
+      arg(b, ((Ast.InfixPat) node).p1);
+    } else if (node instanceof Ast.ConPat) {
+      arg(b, ((Ast.ConPat) node).tyCon);
+      arg(b, ((Ast.ConPat) node).pat);
+    } else if (node instanceof Ast.Con0Pat) {
+      arg(b, ((Ast.Con0Pat) node).tyCon);
+    } else if (node instanceof Ast.AsPat) {
+      arg(b, ((Ast.AsPat) node).id);
+      arg(b, ((Ast.AsPat) node).pat);
+    } else if (node instanceof Ast.TuplePat) {
+      args(b, ((Ast.TuplePat) node).args);
+    } else if (node instanceof Ast.ListPat) {
+      args(b, ((Ast.ListPat) node).args);
+    } else if (node instanceof Ast.RecordPat) {
+      final Ast.RecordPat r = (Ast.RecordPat) node;
+      r.args.forEach((label, pat) -> labeled(b, label, pat));
+      if (r.ellipsis) {
+        b.append(" ...");
+      }
+    } else if (node instanceof Ast.AnnotatedPat) {
+      arg(b, ((Ast.AnnotatedPat) node).pat);
+      arg(b, ((Ast.AnnotatedPat) node).type);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  private boolean bodyType(StringBuilder b, AstNode node) {
     if (node instanceof Ast.NamedType) {
-      final Ast.NamedType t = (Ast.NamedType) node;
-      b.append("(named ").append(t.name);
-      for (Ast.Type arg : t.types) {
-        b.append(' ');
-        dump(b, arg);
+      name(b, ((Ast.NamedType) node).name);
+      args(b, ((Ast.NamedType) node).types);
+    } else if (node instanceof Ast.TupleType) {
+      args(b, ((Ast.TupleType) node).types);
+    } else if (node instanceof Ast.CompositeType) {
+      args(b, ((Ast.CompositeType) node).types);
+    } else if (node instanceof Ast.FunctionType) {
+      arg(b, ((Ast.FunctionType) node).paramType);
+      arg(b, ((Ast.FunctionType) node).resultType);
+    } else if (node instanceof Ast.RecordType) {
+      for (Map.Entry<String, Ast.Type> e :
+          ((Ast.RecordType) node).fieldTypes.entrySet()) {
+        labeled(b, e.getKey(), e.getValue());
       }
-      b.append(')');
-      return true;
+    } else if (node instanceof Ast.ExpressionType) {
+      arg(b, ((Ast.ExpressionType) node).exp);
+    } else if (node instanceof Ast.CheckedType) {
+      arg(b, ((Ast.CheckedType) node).type);
+      args(b, ((Ast.CheckedType) node).checks);
+    } else if (node instanceof Ast.AttributedType) {
+      arg(b, ((Ast.AttributedType) node).type);
+      args(b, ((Ast.AttributedType) node).attributes);
+    } else {
+      return false;
     }
-    if (node instanceof Ast.TupleType) {
-      sexp(b, "tupleType", ((Ast.TupleType) node).types);
-      return true;
+    return true;
+  }
+
+  private boolean bodyDecl(StringBuilder b, AstNode node) {
+    if (node instanceof Ast.ValDecl) {
+      args(b, ((Ast.ValDecl) node).valBinds);
+    } else if (node instanceof Ast.ValBind) {
+      arg(b, ((Ast.ValBind) node).pat);
+      arg(b, ((Ast.ValBind) node).exp);
+    } else if (node instanceof Ast.FunDecl) {
+      args(b, ((Ast.FunDecl) node).funBinds);
+    } else if (node instanceof Ast.FunBind) {
+      args(b, ((Ast.FunBind) node).matchList);
+    } else if (node instanceof Ast.FunMatch) {
+      final Ast.FunMatch m = (Ast.FunMatch) node;
+      name(b, m.name);
+      args(b, m.patList);
+      arg(b, m.returnType);
+      arg(b, m.exp);
+    } else if (node instanceof Ast.OverDecl) {
+      arg(b, ((Ast.OverDecl) node).pat);
+    } else if (node instanceof Ast.TypeDecl) {
+      args(b, ((Ast.TypeDecl) node).binds);
+    } else if (node instanceof Ast.TypeBind) {
+      final Ast.TypeBind t = (Ast.TypeBind) node;
+      args(b, t.tyVars);
+      arg(b, t.name);
+      arg(b, t.type);
+      args(b, t.checks);
+    } else if (node instanceof Ast.DatatypeDecl) {
+      args(b, ((Ast.DatatypeDecl) node).binds);
+    } else if (node instanceof Ast.DatatypeBind) {
+      final Ast.DatatypeBind d = (Ast.DatatypeBind) node;
+      args(b, d.tyVars);
+      arg(b, d.name);
+      args(b, d.tyCons);
+    } else if (node instanceof Ast.TyCon) {
+      arg(b, ((Ast.TyCon) node).id);
+      arg(b, ((Ast.TyCon) node).type);
+    } else if (node instanceof Ast.AttributedDecl) {
+      arg(b, ((Ast.AttributedDecl) node).decl);
+      args(b, ((Ast.AttributedDecl) node).attributes);
+    } else if (node instanceof Ast.FloatingAttrDecl) {
+      arg(b, ((Ast.FloatingAttrDecl) node).attribute);
+    } else {
+      return bodySpec(b, node);
     }
-    if (node instanceof Ast.FunctionType) {
-      final Ast.FunctionType t = (Ast.FunctionType) node;
-      b.append("(fnType ");
-      dump(b, t.paramType);
-      b.append(' ');
-      dump(b, t.resultType);
-      b.append(')');
-      return true;
+    return true;
+  }
+
+  private boolean bodySpec(StringBuilder b, AstNode node) {
+    if (node instanceof Ast.SignatureDecl) {
+      args(b, ((Ast.SignatureDecl) node).binds);
+    } else if (node instanceof Ast.SignatureBind) {
+      arg(b, ((Ast.SignatureBind) node).name);
+      args(b, ((Ast.SignatureBind) node).specs);
+    } else if (node instanceof Ast.ValSpec) {
+      arg(b, ((Ast.ValSpec) node).name);
+      arg(b, ((Ast.ValSpec) node).type);
+    } else if (node instanceof Ast.TypeSpec) {
+      final Ast.TypeSpec t = (Ast.TypeSpec) node;
+      args(b, t.tyVars);
+      arg(b, t.name);
+      arg(b, t.type);
+    } else if (node instanceof Ast.DatatypeSpec) {
+      final Ast.DatatypeSpec d = (Ast.DatatypeSpec) node;
+      args(b, d.tyVars);
+      arg(b, d.name);
+      args(b, d.tyCons);
+    } else if (node instanceof Ast.ExceptionSpec) {
+      arg(b, ((Ast.ExceptionSpec) node).name);
+      arg(b, ((Ast.ExceptionSpec) node).type);
+    } else if (node instanceof Ast.AttributedSpec) {
+      arg(b, ((Ast.AttributedSpec) node).spec);
+      args(b, ((Ast.AttributedSpec) node).attributes);
+    } else if (node instanceof Ast.FloatingAttrSpec) {
+      arg(b, ((Ast.FloatingAttrSpec) node).attribute);
+    } else {
+      return false;
     }
-    if (node instanceof Ast.AttributedType) {
-      final Ast.AttributedType t = (Ast.AttributedType) node;
-      b.append("(attributedType ");
-      dump(b, t.type);
-      for (Ast.Attribute a : t.attributes) {
-        b.append(' ');
-        dump(b, a);
-      }
-      b.append(')');
-      return true;
-    }
-    return false;
+    return true;
   }
 
   /**
-   * Dumps pattern nodes (compound ones; leaves go through {@link #dumpLeaf}).
-   * Returns true if matched.
+   * Writes a name, preceded by a space, in back-ticks if it is not a plain
+   * identifier.
    */
-  private static boolean dumpPat(StringBuilder b, Object node) {
-    if (node instanceof Ast.TuplePat) {
-      sexp(b, "tuplePat", ((Ast.TuplePat) node).args);
-      return true;
-    }
-    if (node instanceof Ast.AnnotatedPat) {
-      final Ast.AnnotatedPat ap = (Ast.AnnotatedPat) node;
-      b.append("(annotatedPat ");
-      dump(b, ap.pat);
-      b.append(' ');
-      dump(b, ap.type);
-      b.append(')');
-      return true;
-    }
-    return false;
-  }
-
-  /** Dumps declaration nodes. Returns true if matched. */
-  private static boolean dumpDecl(StringBuilder b, Object node) {
-    if (node instanceof Ast.ValDecl) {
-      final Ast.ValDecl d = (Ast.ValDecl) node;
-      b.append("(val");
-      if (d.rec) {
-        b.append(" rec");
-      }
-      for (Ast.ValBind vb : d.valBinds) {
-        b.append(' ');
-        dump(b, vb);
-      }
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.ValBind) {
-      final Ast.ValBind vb = (Ast.ValBind) node;
-      b.append("(valBind ");
-      dump(b, vb.pat);
-      b.append(' ');
-      dump(b, vb.exp);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.FunDecl) {
-      sexp(b, "fun", ((Ast.FunDecl) node).funBinds);
-      return true;
-    }
-    if (node instanceof Ast.FunBind) {
-      sexp(b, "funBind", ((Ast.FunBind) node).matchList);
-      return true;
-    }
-    if (node instanceof Ast.FunMatch) {
-      dumpFunMatch(b, (Ast.FunMatch) node);
-      return true;
-    }
-    if (node instanceof Ast.AttributedDecl) {
-      final Ast.AttributedDecl d = (Ast.AttributedDecl) node;
-      b.append("(attributedDecl ");
-      dump(b, d.decl);
-      for (Ast.Attribute a : d.attributes) {
-        b.append(' ');
-        dump(b, a);
-      }
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.FloatingAttrDecl) {
-      final Ast.FloatingAttrDecl d = (Ast.FloatingAttrDecl) node;
-      b.append("(floatingAttrDecl ");
-      dump(b, d.attribute);
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.AttributedSpec) {
-      final Ast.AttributedSpec s = (Ast.AttributedSpec) node;
-      b.append("(attributedSpec ");
-      dump(b, s.spec);
-      for (Ast.Attribute a : s.attributes) {
-        b.append(' ');
-        dump(b, a);
-      }
-      b.append(')');
-      return true;
-    }
-    if (node instanceof Ast.FloatingAttrSpec) {
-      final Ast.FloatingAttrSpec s = (Ast.FloatingAttrSpec) node;
-      b.append("(floatingAttrSpec ");
-      dump(b, s.attribute);
-      b.append(')');
-      return true;
-    }
-    return false;
-  }
-
-  private static void dumpFunMatch(StringBuilder b, Ast.FunMatch fm) {
-    b.append("(funMatch ").append(fm.name);
-    for (Ast.Pat p : fm.patList) {
-      b.append(' ');
-      dump(b, p);
-    }
-    if (fm.returnType != null) {
-      b.append(' ');
-      dump(b, fm.returnType);
-    }
+  private static void name(StringBuilder b, String name) {
     b.append(' ');
-    dump(b, fm.exp);
+    appendId(b, name);
+  }
+
+  /** Writes " (label node)". */
+  private void labeled(StringBuilder b, String label, Object node) {
+    b.append(" (");
+    appendId(b, label);
+    arg(b, node);
     b.append(')');
   }
 
-  private static void dumpRecord(StringBuilder b, Ast.Record r) {
-    b.append("(record");
-    if (r.base != null) {
-      b.append(' ');
-      dump(b, r.base);
-    }
+  private void record(StringBuilder b, Ast.Record r) {
+    arg(b, r.base);
     r.args.forEach(
         (id, exp) -> {
-          b.append(' ').append('(').append(id.name).append(' ');
-          dump(b, exp);
-          b.append(')');
+          // A field written "{x}" has no label of its own; it is "x".
+          final String label =
+              id.name.isEmpty() ? ast.implicitLabelOpt(exp) : id.name;
+          labeled(b, label == null ? "_" : label, exp);
         });
-    r.modifiers.forEach(modifier -> dumpModifier(b, modifier));
-    b.append(')');
+    r.modifiers.forEach(modifier -> modifier(b, modifier));
   }
 
-  private static void dumpModifier(StringBuilder b, Ast.Modifier modifier) {
+  private void modifier(StringBuilder b, Ast.Modifier modifier) {
     // All of the modifier's keywords, not the first: "extend" and
     // "extend or skip" are different modifiers, and so are "replace"
     // and "replace lenient all".
-    b.append(' ').append('(').append(modifier.verbs());
+    b.append(" (").append(kind(modifier.op)).append(' ');
+    b.append(modifier.verbs());
     if (modifier instanceof Ast.AssignModifier) {
       ((Ast.AssignModifier) modifier)
-          .args.forEach(
-              (id, exp) -> {
-                b.append(' ').append('(').append(id.name).append(' ');
-                dump(b, exp);
-                b.append(')');
-              });
+          .args.forEach((id, exp) -> labeled(b, id.name, exp));
     } else if (modifier instanceof Ast.RemoveModifier) {
       ((Ast.RemoveModifier) modifier)
-          .labels.forEach(label -> b.append(' ').append(label.name));
+          .labels.forEach(label -> name(b, label.name));
     } else if (modifier instanceof Ast.RenameModifier) {
-      // A rename names two labels, neither of them an expression, so
-      // forEachExp below would yield nothing and lose the pair.
       ((Ast.RenameModifier) modifier)
           .args.forEach(
-              (to, from) ->
-                  b.append(' ')
-                      .append('(')
-                      .append(to.name)
-                      .append(' ')
-                      .append(from.name)
-                      .append(')'));
+              (to, from) -> {
+                b.append(" (");
+                appendId(b, to.name);
+                name(b, from.name);
+                b.append(')');
+              });
     } else {
-      modifier.forEachExp(
-          exp -> {
-            b.append(' ');
-            dump(b, exp);
-          });
+      modifier.forEachExp(exp -> arg(b, exp));
     }
     b.append(')');
   }
 
-  /** Renders {@code (kind c1 c2 ...)}. */
-  private static void sexp(StringBuilder b, String kind, List<?> children) {
-    b.append('(').append(kind);
-    for (Object c : children) {
-      b.append(' ');
-      dump(b, c);
+  private void attribute(StringBuilder b, Ast.Attribute a) {
+    final String marker;
+    switch (a.kind) {
+      case EXP:
+        marker = "@";
+        break;
+      case DECL:
+        marker = "@@";
+        break;
+      case FLOATING:
+      default:
+        marker = "@@@";
+        break;
     }
-    b.append(')');
+    b.append(' ').append(marker).append(a.name);
+    arg(b, a.payload);
+    arg(b, a.typePayload);
   }
 
-  private static void dumpLiteral(StringBuilder b, Ast.Literal lit) {
-    b.append('(').append(opName(lit.op)).append(' ');
-    final Object v = lit.value;
-    if (v instanceof String) {
-      b.append('"').append(v).append('"');
-    } else if (v instanceof Character) {
-      b.append('#').append('"').append(v).append('"');
+  private static void literal(StringBuilder b, AstNode node, Object v) {
+    if (node.op == Op.CHAR_LITERAL || node.op == Op.CHAR_LITERAL_PAT) {
+      // The value of a character literal is a string if the literal is not
+      // valid, such as "#"ab"", which is an error only later.
+      final String s =
+          v instanceof Character
+              ? charToString((Character) v)
+              : stringToString(v.toString());
+      b.append(" #\"").append(s).append('"');
+    } else if (v instanceof String) {
+      b.append(" \"").append(stringToString((String) v)).append('"');
+    } else if (node.op == Op.UNIT_LITERAL) {
+      // no value
     } else {
       // A number is written as it was written in the source, not as its
       // value prints: Morel writes a negative literal "~1", where the
       // value gives "-1", and "1e~2" is a literal in its own right,
-      // where the value gives "0.01". Fall back to the value for a
-      // literal that has no source text -- one the parser synthesized.
-      final String text = lit.pos.text();
-      b.append(text != null ? text : v.toString());
+      // where the value gives "0.01". Fall back to the value, written
+      // as Morel writes it, for a literal that has no source text, such
+      // as the one that the parser makes of "~86400".
+      final String text = node.pos.text();
+      b.append(' ')
+          .append(text != null ? text : v.toString().replace('-', '~'));
     }
-    b.append(')');
-  }
-
-  private static String opName(Op op) {
-    return op.name().toLowerCase(Locale.ROOT);
   }
 }
 

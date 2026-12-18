@@ -61,6 +61,10 @@ sig
    * S-expression-style dump of the resulting abstract syntax tree. Useful for
    * testing parser behavior (e.g. operator precedence and attribute attachment)
    * from `.smli` scripts. Raises `Error` if the string does not parse.
+   *
+   * Each node is `(kind child ...)`, where `kind` is the name of the node's
+   * kind in camel case; for example, `Sys.parseTree "1 + f x"` returns
+   * `"(plus (intLiteral 1) (apply (id f) (id x)))"`.
    *)
   val parseTree : string -> string [@@prototype "parseTree s"]
 

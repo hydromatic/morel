@@ -305,22 +305,21 @@ Sys.parseTree;
 
 (*) Atoms and literals. A trailing `;` is optional.
 Sys.parseTree "42";
-> val it = "(int_literal 42)" : string
+> val it = "(intLiteral 42)" : string
 Sys.parseTree "\"hi\"";
-> val it = "(string_literal \"hi\")" : string
+> val it = "(stringLiteral \"hi\")" : string
 Sys.parseTree "x";
 > val it = "(id x)" : string
 
 (*) Infix and application.
 Sys.parseTree "1 + 2";
-> val it = "(plus (int_literal 1) (int_literal 2))" : string
+> val it = "(plus (intLiteral 1) (intLiteral 2))" : string
 Sys.parseTree "f x";
 > val it = "(apply (id f) (id x))" : string
 
 (*) Declaration.
 Sys.parseTree "val x = 1 + 2";
-> val it =
->   "(val (valBind (idPat x) (plus (int_literal 1) (int_literal 2))))"
+> val it = "(valDecl (valBind (idPat x) (plus (intLiteral 1) (intLiteral 2))))"
 >   : string
 
 (*) Empty input round-trips to "()".
@@ -329,7 +328,7 @@ Sys.parseTree "";
 
 (*) Attributes are reflected in the parse tree.
 Sys.parseTree "1 [@a]";
-> val it = "(attributedExp (int_literal 1) (attribute @a))" : string
+> val it = "(attributedExp (intLiteral 1) (attribute @a))" : string
 
 (*) val plan : unit -> string
 Sys.plan;

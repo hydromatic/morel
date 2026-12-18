@@ -37,29 +37,28 @@ Sys.set ("rawStrings", 1);
 
 (* --- Expression-level [@id] (attaches to an atom) --------------- *)
 Sys.parseTree "1 [@a]";
-> val it = "(attributedExp (int_literal 1) (attribute @a))" : string
+> val it = "(attributedExp (intLiteral 1) (attribute @a))" : string
 
 (*) Multiple attributes stack on the same atom.
 Sys.parseTree "1 [@a] [@b]";
-> val it = "(attributedExp (int_literal 1) (attribute @a) (attribute @b))"
+> val it = "(attributedExp (intLiteral 1) (attribute @a) (attribute @b))"
 >   : string
 
 (*) Attribute carries an optional payload.
 Sys.parseTree "1 [@since 42]";
-> val it =
->   "(attributedExp (int_literal 1) (attribute @since (int_literal 42)))"
+> val it = "(attributedExp (intLiteral 1) (attribute @since (intLiteral 42)))"
 >   : string
 
 (* --- Precedence: [@id] binds at atom level ---------------------- *)
 Sys.parseTree "1 + 2 [@a]";
 > val it =
->   "(plus (int_literal 1) (attributedExp (int_literal 2) (attribute @a)))"
+>   "(plus (intLiteral 1) (attributedExp (intLiteral 2) (attribute @a)))"
 >   : string
 
 (*) Parens widen the attribute scope.
 Sys.parseTree "(1 + 2) [@a]";
 > val it =
->   "(attributedExp (plus (int_literal 1) (int_literal 2)) (attribute @a))"
+>   "(attributedExp (plus (intLiteral 1) (intLiteral 2)) (attribute @a))"
 >   : string
 
 (*) Application: the attribute attaches to the argument, not the call.
@@ -73,50 +72,50 @@ Sys.parseTree "(f x) [@a]";
 (*) Inside an arithmetic expression: only the immediate atom is wrapped.
 Sys.parseTree "1 * 2 + 3 [@a]";
 > val it =
->   "(plus (times (int_literal 1) (int_literal 2)) (attributedExp (int_literal 3) (attribute @a)))"
+>   "(plus (times (intLiteral 1) (intLiteral 2)) (attributedExp (intLiteral 3) (attribute @a)))"
 >   : string
 
 (*) List literal as the atom.
 Sys.parseTree "[1, 2] [@a]";
 > val it =
->   "(attributedExp (list (int_literal 1) (int_literal 2)) (attribute @a))"
+>   "(attributedExp (list (intLiteral 1) (intLiteral 2)) (attribute @a))"
 >   : string
 
 (* --- Declaration-level [@@id] ----------------------------------- *)
 Sys.parseTree "val x = 1 [@@a]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@a))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@a))"
 >   : string
 
 (*) Multiple declaration attributes.
 Sys.parseTree "val x = 1 [@@a] [@@b]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@a) (attribute @@b))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@a) (attribute @@b))"
 >   : string
 
 (*) On a function declaration.
 Sys.parseTree "fun f x = x [@@inline]";
 > val it =
->   "(attributedDecl (fun (funBind (funMatch f (idPat x) (id x)))) (attribute @@inline))"
+>   "(attributedDecl (funDecl (funBind (funMatch f (idPat x) (id x)))) (attribute @@inline))"
 >   : string
 
 (*) Declaration attribute with payload.
 Sys.parseTree "val x = 1 [@@deprecated \"use y instead\"]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@deprecated (string_literal \"use y instead\")))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@deprecated (stringLiteral \"use y instead\")))"
 >   : string
 
 (* Leading [@@id] before a decl (matches OCaml; both before and
  * after positions are accepted and merged). *)
 Sys.parseTree "[@@a] val x = 1";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@a))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@a))"
 >   : string
 
 (*) Leading and trailing combined; order preserved.
 Sys.parseTree "[@@a] val x = 1 [@@b]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@a) (attribute @@b))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@a) (attribute @@b))"
 >   : string
 
 (* --- Floating [@@@id] (stands alone) ---------------------------- *)
@@ -125,31 +124,34 @@ Sys.parseTree "[@@@a]";
 
 (*) With a payload.
 Sys.parseTree "[@@@warning 32]";
-> val it = "(floatingAttrDecl (attribute @@@warning (int_literal 32)))"
->   : string
+> val it = "(floatingAttrDecl (attribute @@@warning (intLiteral 32)))" : string
 
 (* --- Attributes on types ---------------------------------------- *)
 (* The attribute attaches at the atom level (after any type-application
  * chain), so it binds tighter than `*` or `->`. *)
 Sys.parseTree "type distance = real [@unit]";
-> val it = "(type_decl type distance = real [@unit])" : string
+> val it =
+>   "(typeDecl (typeBind (id distance) (attributedType (namedType real) (attribute @unit))))"
+>   : string
 
 (*) On a function type, the attribute attaches to the result type's atom.
 Sys.parseTree "type t = int -> int [@a]";
-> val it = "(type_decl type t = int -> (int [@a]))" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (functionType (namedType int) (attributedType (namedType int) (attribute @a)))))"
+>   : string
 
 (*) Inside a value annotation.
 Sys.parseTree "val x : int [@a] = 1";
 > val it =
->   "(val (valBind (annotatedPat (idPat x) (attributedType (named int) (attribute @a))) (int_literal 1)))"
+>   "(valDecl (valBind (annotatedPat (idPat x) (attributedType (namedType int) (attribute @a))) (intLiteral 1)))"
 >   : string
 
 (* --- Dotted attribute names ------------------------------------- *)
 Sys.parseTree "1 [@foo.bar]";
-> val it = "(attributedExp (int_literal 1) (attribute @foo.bar))" : string
+> val it = "(attributedExp (intLiteral 1) (attribute @foo.bar))" : string
 Sys.parseTree "val x = 1 [@@deriving.show]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@deriving.show))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@deriving.show))"
 >   : string
 Sys.parseTree "[@@@a.b.c]";
 > val it = "(floatingAttrDecl (attribute @@@a.b.c))" : string
@@ -158,59 +160,58 @@ Sys.parseTree "[@@@a.b.c]";
 (* An attribute payload may be a type rather than an expression,
  * introduced by `:`. Mirrors OCaml's PTyp payload form. *)
 Sys.parseTree "1 [@a: int]";
-> val it = "(attributedExp (int_literal 1) (attribute @a : (named int)))"
+> val it = "(attributedExp (intLiteral 1) (attribute @a (namedType int)))"
 >   : string
 Sys.parseTree "val x = 1 [@@a: int list]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@a : (named list (named int))))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@a (namedType list (namedType int))))"
 >   : string
 Sys.parseTree "[@@@a: int -> string]";
 > val it =
->   "(floatingAttrDecl (attribute @@@a : (fnType (named int) (named string))))"
+>   "(floatingAttrDecl (attribute @@@a (functionType (namedType int) (namedType string))))"
 >   : string
 
 (* --- Doc-comment sugar: (** text *) ==> [@@doc "text"] ---------- *)
 Sys.parseTree "(** Hello world. *) val x = 1";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal \" Hello world. \")))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" Hello world. \")))"
 >   : string
 
 (*) Doc + explicit [@@a] combine in source order.
 Sys.parseTree "(** doc *) val x = 1 [@@a]";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal \" doc \")) (attribute @@a))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" doc \")) (attribute @@a))"
 >   : string
 
 (*) Doc comment on a fun decl.
 Sys.parseTree "(** Returns x. *) fun id x = x";
 > val it =
->   "(attributedDecl (fun (funBind (funMatch id (idPat x) (id x)))) (attribute @@doc (string_literal \" Returns x. \")))"
+>   "(attributedDecl (funDecl (funBind (funMatch id (idPat x) (id x)))) (attribute @@doc (stringLiteral \" Returns x. \")))"
 >   : string
 
 (*) Empty/single-star comments remain ordinary and do NOT desugar.
 Sys.parseTree "(**) val x = 1";
-> val it = "(val (valBind (idPat x) (int_literal 1)))" : string
+> val it = "(valDecl (valBind (idPat x) (intLiteral 1)))" : string
 Sys.parseTree "(***) val x = 1";
-> val it = "(val (valBind (idPat x) (int_literal 1)))" : string
+> val it = "(valDecl (valBind (idPat x) (intLiteral 1)))" : string
 
 (* A doc comment may contain nested block comments, even multiple
  * levels deep; they are captured verbatim as part of the doc text. *)
 Sys.parseTree "(** outer (* nested *) end *) val x = 1";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal \" outer (* nested *) end \")))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" outer (* nested *) end \")))"
 >   : string
 Sys.parseTree "(** outer (* one (* two *) *) end *) val x = 1";
 > val it =
->   "(attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal \" outer (* one (* two *) *) end \")))"
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" outer (* one (* two *) *) end \")))"
 >   : string
 
 (* Line comments nested inside a doc comment are also captured;
  * the embedded newline becomes part of the doc text. *)
 Sys.parseTree "(** outer (*) line\n  rest *) val x = 1";
 > val it =
->   {_|
-> (attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal " outer (*) line
->   rest ")))|_} : string
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" outer (*) line\\n  rest \")))"
+>   : string
 
 (* Multi-line doc comment: content (including newlines) is captured,
  * with the leading whitespace and `*` on each continuation line
@@ -222,26 +223,20 @@ Sys.parseTree "(** outer (*) line\n  rest *) val x = 1";
  *)
 Sys.parseTree "(** First line\n * Second line\n * Third line *) val x = 1";
 > val it =
->   {_|
-> (attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal " First line
->  Second line
->  Third line ")))|_} : string
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" First line\\n Second line\\n Third line \")))"
+>   : string
 Sys.parseTree "(** First line
  * Second line
  * Third line *) val x = 1";
 > val it =
->   {_|
-> (attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal " First line
->  Second line
->  Third line ")))|_} : string
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \" First line\\n Second line\\n Third line \")))"
+>   : string
 
 (*) Body-on-its-own-lines style: opening `(**` on its own line.
 Sys.parseTree "(**\n * Body lines\n *) val x = 1";
 > val it =
->   {_|
-> (attributedDecl (val (valBind (idPat x) (int_literal 1))) (attribute @@doc (string_literal "
->  Body lines
->  ")))|_} : string
+>   "(attributedDecl (valDecl (valBind (idPat x) (intLiteral 1))) (attribute @@doc (stringLiteral \"\\n Body lines\\n \")))"
+>   : string
 
 (* --- Attributes are inert: code evaluates normally -------------- *)
 val x = 1 [@@deprecated];
@@ -273,38 +268,45 @@ triple 7;
 (* --- Attributes on signature specs ------------------------------ *)
 (*) Baseline: signature with no attributes.
 Sys.parseTree "signature S = sig val x : int end";
-> val it = "(signature_decl signature S = sig val x : int end)" : string
+> val it =
+>   "(signatureDecl (signatureBind (id S) (specVal (id x) (namedType int))))"
+>   : string
 
 (*) Trailing [@@id] on a val spec.
 Sys.parseTree "signature S = sig val x : int [@@a] end";
-> val it = "(signature_decl signature S = sig val x : int [@@a] end)" : string
+> val it =
+>   "(signatureDecl (signatureBind (id S) (attributedSpec (specVal (id x) (namedType int)) (attribute @@a))))"
+>   : string
 
 (*) Doc-comment immediately above a spec desugars to [@@doc].
 Sys.parseTree "signature S = sig (** doc *) val x : int end";
-> val it = "(signature_decl signature S = sig val x : int [@@doc \" doc \"] end)"
+> val it =
+>   "(signatureDecl (signatureBind (id S) (attributedSpec (specVal (id x) (namedType int)) (attribute @@doc (stringLiteral \" doc \")))))"
 >   : string
 
 (*) Multiple attributes (including doc) can stack on a spec.
 Sys.parseTree
   "signature S = sig (** d *) val x : int [@@a] [@@b] end";
 > val it =
->   "(signature_decl signature S = sig val x : int [@@doc \" d \"] [@@a] [@@b] end)"
+>   "(signatureDecl (signatureBind (id S) (attributedSpec (specVal (id x) (namedType int)) (attribute @@doc (stringLiteral \" d \")) (attribute @@a) (attribute @@b))))"
 >   : string
 
 (*) Attributes on type and exception specs.
 Sys.parseTree "signature S = sig type t [@@a] exception E [@@b] end";
 > val it =
->   "(signature_decl signature S = sig type t [@@a] exception E [@@b] end)"
+>   "(signatureDecl (signatureBind (id S) (attributedSpec (specType (id t)) (attribute @@a)) (attributedSpec (specException (id E)) (attribute @@b))))"
 >   : string
 
 (*) Floating [@@@id] inside sig...end carries structure-level metadata.
 Sys.parseTree "signature S = sig [@@@a] val x : int end";
-> val it = "(signature_decl signature S = sig [@@@a] val x : int end)" : string
+> val it =
+>   "(signatureDecl (signatureBind (id S) (floatingAttrSpec (attribute @@@a)) (specVal (id x) (namedType int))))"
+>   : string
 
 (*) Floating attribute with payload.
 Sys.parseTree "signature S = sig [@@@description \"doc\"] val x : int end";
 > val it =
->   "(signature_decl signature S = sig [@@@description \"doc\"] val x : int end)"
+>   "(signatureDecl (signatureBind (id S) (floatingAttrSpec (attribute @@@description (stringLiteral \"doc\"))) (specVal (id x) (namedType int))))"
 >   : string
 
 (*) End attribute.smli

@@ -1416,47 +1416,63 @@ Sys.set ("stringDepth", NONE);
 
 (*) A condition on the whole type needs none.
 Sys.parseTree "type t = int check c => c >= 0";
-> val it = "(type_decl type t = int check c => c >= 0)" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (namedType int) (fn (match (idPat c) (ge (id c) (intLiteral 0))))))"
+>   : string
 Sys.parseTree "type t = int * int check c => true";
-> val it = "(type_decl type t = int * int check c => true)" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (tupleType (namedType int) (namedType int)) (fn (match (idPat c) (id true)))))"
+>   : string
 
 (*) Redundant parentheses are dropped.
 Sys.parseTree "type t = (int check c => c >= 0)";
-> val it = "(type_decl type t = int check c => c >= 0)" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (namedType int) (fn (match (idPat c) (ge (id c) (intLiteral 0))))))"
+>   : string
 
 (*) Parentheses that put the condition on a component are kept.
 Sys.parseTree "type t = (int check c => c >= 0) * int";
-> val it = "(type_decl type t = (int check c => c >= 0) * int)" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (tupleType (checkedType (namedType int) (fn (match (idPat c) (ge (id c) (intLiteral 0))))) (namedType int))))"
+>   : string
 Sys.parseTree "type t = (int check c => c >= 0) list";
-> val it = "(type_decl type t = (int check c => c >= 0) list)" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (namedType list (checkedType (namedType int) (fn (match (idPat c) (ge (id c) (intLiteral 0))))))))"
+>   : string
 
 (* A type written after a condition is an operand of it, so no parentheses are
  * added -- and none would help; the type is already part of the condition. *)
 Sys.parseTree "type t = int check c => c >= 0 list";
-> val it = "(type_decl type t = int check c => c >= 0 list)" : string
+> val it =
+>   "(typeDecl (typeBind (id t) (namedType int) (fn (match (idPat c) (ge (id c) (apply (intLiteral 0) (id list)))))))"
+>   : string
 
 (*) An expression whose operand binds tighter needs none.
 Sys.parseTree "val x = e check c => c > 0";
-> val it = "(val (valBind (idPat x) (check_exp e check c => c > 0)))" : string
+> val it =
+>   "(valDecl (valBind (idPat x) (checkExp (id e) (fn (match (idPat c) (gt (id c) (intLiteral 0)))))))"
+>   : string
 Sys.parseTree "val x = e + 1 check c => c > 0";
-> val it = "(val (valBind (idPat x) (check_exp e + 1 check c => c > 0)))"
+> val it =
+>   "(valDecl (valBind (idPat x) (checkExp (plus (id e) (intLiteral 1)) (fn (match (idPat c) (gt (id c) (intLiteral 0)))))))"
 >   : string
 
 (* An operand that ends in a type must be parenthesized, or the type would
  * take the condition: 'e : int check c' reads as 'e : (int check c)'. The two
  * are different trees. *)
 Sys.parseTree "val x = (e : int) check c => c > 0";
-> val it = "(val (valBind (idPat x) (check_exp (e : int) check c => c > 0)))"
+> val it =
+>   "(valDecl (valBind (idPat x) (checkExp (annotatedExp (id e) (namedType int)) (fn (match (idPat c) (gt (id c) (intLiteral 0)))))))"
 >   : string
 Sys.parseTree "val x = e : (int check c => c > 0)";
 > val it =
->   "(val (valBind (idPat x) (annotatedExp (id e) (checked_type int check c => c > 0))))"
+>   "(valDecl (valBind (idPat x) (annotatedExp (id e) (checkedType (namedType int) (fn (match (idPat c) (gt (id c) (intLiteral 0))))))))"
 >   : string
 
 (*) A condition inside a match body keeps its parentheses.
 Sys.parseTree "val x = fn i => (i check j => j > 0)";
 > val it =
->   "(val (valBind (idPat x) (fn (match (idPat i) (check_exp i check j => j > 0)))))"
+>   "(valDecl (valBind (idPat x) (fn (match (idPat i) (checkExp (id i) (fn (match (idPat j) (gt (id j) (intLiteral 0)))))))))"
 >   : string
 
 (* --- Shadowing, which has to come last -------------------------- *)

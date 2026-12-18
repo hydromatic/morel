@@ -57,17 +57,17 @@ Sys.planEx "resolved";
 
 (*) Literals
 Sys.parseTree "1";
-> val it = "(int_literal 1)" : string
+> val it = "(intLiteral 1)" : string
 Sys.parseTree "~1";
-> val it = "(int_literal ~1)" : string
+> val it = "(intLiteral ~1)" : string
 Sys.parseTree "1.5";
-> val it = "(real_literal 1.5)" : string
+> val it = "(realLiteral 1.5)" : string
 Sys.parseTree "1e~2";
-> val it = "(real_literal 1e~2)" : string
+> val it = "(realLiteral 1e~2)" : string
 Sys.parseTree "\"ab\"";
-> val it = "(string_literal \"ab\")" : string
+> val it = "(stringLiteral \"ab\")" : string
 Sys.parseTree "#\"a\"";
-> val it = "(char_literal #\"a\")" : string
+> val it = "(charLiteral #\"a\")" : string
 
 (*) Identifiers
 Sys.parseTree "x";
@@ -77,53 +77,53 @@ Sys.parseTree "x'";
 
 (*) Application is left-associative
 Sys.parseTree "f 1";
-> val it = "(apply (id f) (int_literal 1))" : string
+> val it = "(apply (id f) (intLiteral 1))" : string
 Sys.parseTree "f 1 2";
-> val it = "(apply (apply (id f) (int_literal 1)) (int_literal 2))" : string
+> val it = "(apply (apply (id f) (intLiteral 1)) (intLiteral 2))" : string
 Sys.parseTree "f x y";
 > val it = "(apply (apply (id f) (id x)) (id y))" : string
 
 (*) Unit, grouping, tuples
 Sys.parseTree "()";
-> val it = "(unit_literal ())" : string
+> val it = "(unitLiteral)" : string
 Sys.parseTree "(1)";
-> val it = "(int_literal 1)" : string
+> val it = "(intLiteral 1)" : string
 Sys.parseTree "(1, 2)";
-> val it = "(tuple (int_literal 1) (int_literal 2))" : string
+> val it = "(tuple (intLiteral 1) (intLiteral 2))" : string
 Sys.parseTree "f (1, 2)";
-> val it = "(apply (id f) (tuple (int_literal 1) (int_literal 2)))" : string
+> val it = "(apply (id f) (tuple (intLiteral 1) (intLiteral 2)))" : string
 
 (*) Lists
 Sys.parseTree "[]";
 > val it = "(list)" : string
 Sys.parseTree "[1, 2]";
-> val it = "(list (int_literal 1) (int_literal 2))" : string
+> val it = "(list (intLiteral 1) (intLiteral 2))" : string
 
 (*) Records keep source field order
 Sys.parseTree "{a = 1, b = 2}";
-> val it = "(record (a (int_literal 1)) (b (int_literal 2)))" : string
+> val it = "(record (a (intLiteral 1)) (b (intLiteral 2)))" : string
 Sys.parseTree "{b = 2, a = 1}";
-> val it = "(record (b (int_literal 2)) (a (int_literal 1)))" : string
+> val it = "(record (b (intLiteral 2)) (a (intLiteral 1)))" : string
 Sys.parseTree "{x, a = 1}";
-> val it = "(record ( (id x)) (a (int_literal 1)))" : string
+> val it = "(record (x (id x)) (a (intLiteral 1)))" : string
 
 (*) Selectors
 Sys.parseTree "#a";
-> val it = "(record_selector #a)" : string
+> val it = "(recordSelector a)" : string
 Sys.parseTree "x.a";
-> val it = "(apply (record_selector #a) (id x))" : string
+> val it = "(apply (recordSelector a) (id x))" : string
 Sys.parseTree "x.a.b";
-> val it = "(apply (record_selector #b) (apply (record_selector #a) (id x)))" : string
+> val it = "(apply (recordSelector b) (apply (recordSelector a) (id x)))" : string
 Sys.parseTree "Sys.parseTree \"x\"";
-> val it = "(apply (apply (record_selector #parseTree) (id Sys)) (string_literal \"x\"))" : string
+> val it = "(apply (apply (recordSelector parseTree) (id Sys)) (stringLiteral \"x\"))" : string
 
 (*) Operator precedence
 Sys.parseTree "1 + 2 * 3";
-> val it = "(plus (int_literal 1) (times (int_literal 2) (int_literal 3)))" : string
+> val it = "(plus (intLiteral 1) (times (intLiteral 2) (intLiteral 3)))" : string
 Sys.parseTree "1 - 2 - 3";
-> val it = "(minus (minus (int_literal 1) (int_literal 2)) (int_literal 3))" : string
+> val it = "(minus (minus (intLiteral 1) (intLiteral 2)) (intLiteral 3))" : string
 Sys.parseTree "1 div 2 mod 3";
-> val it = "(mod (div (int_literal 1) (int_literal 2)) (int_literal 3))" : string
+> val it = "(mod (div (intLiteral 1) (intLiteral 2)) (intLiteral 3))" : string
 Sys.parseTree "f x + g y";
 > val it = "(plus (apply (id f) (id x)) (apply (id g) (id y)))" : string
 Sys.parseTree "x ^ y ^ z";
@@ -137,19 +137,19 @@ Sys.parseTree "a implies b";
 
 (*) Comparisons and membership
 Sys.parseTree "1 < 2";
-> val it = "(lt (int_literal 1) (int_literal 2))" : string
+> val it = "(lt (intLiteral 1) (intLiteral 2))" : string
 Sys.parseTree "1 = 2";
-> val it = "(eq (int_literal 1) (int_literal 2))" : string
+> val it = "(eq (intLiteral 1) (intLiteral 2))" : string
 Sys.parseTree "x elem xs";
 > val it = "(elem (id x) (id xs))" : string
 Sys.parseTree "x notelem xs";
-> val it = "(not_elem (id x) (id xs))" : string
+> val it = "(notElem (id x) (id xs))" : string
 
 (*) Cons and append are right-associative
 Sys.parseTree "1 :: 2 :: xs";
-> val it = "(cons (int_literal 1) (cons (int_literal 2) (id xs)))" : string
+> val it = "(cons (intLiteral 1) (cons (intLiteral 2) (id xs)))" : string
 Sys.parseTree "[1] @ [2] @ [3]";
-> val it = "(at (list (int_literal 1)) (at (list (int_literal 2)) (list (int_literal 3))))" : string
+> val it = "(at (list (intLiteral 1)) (at (list (intLiteral 2)) (list (intLiteral 3))))" : string
 
 (* Negation binds tighter than any infix operator, so it takes the
  * operand and not the chain: "~x div 2" is "(~x) div 2". Multiplication
@@ -160,9 +160,9 @@ Sys.parseTree "[1] @ [2] @ [3]";
 Sys.parseTree "~x";
 > val it = "(negate (id x))" : string
 Sys.parseTree "~x * 2";
-> val it = "(times (negate (id x)) (int_literal 2))" : string
+> val it = "(times (negate (id x)) (intLiteral 2))" : string
 Sys.parseTree "~x div 2";
-> val it = "(div (negate (id x)) (int_literal 2))" : string
+> val it = "(div (negate (id x)) (intLiteral 2))" : string
 let val x = 5 in ~x div 2 end;
 > val it = ~3 : int
 Sys.parseTree "~~x";
@@ -172,7 +172,7 @@ Sys.parseTree "~f x";
 Sys.parseTree "~a + b";
 > val it = "(plus (negate (id a)) (id b))" : string
 Sys.parseTree "1 + ~a";
-> val it = "(plus (int_literal 1) (negate (id a)))" : string
+> val it = "(plus (intLiteral 1) (negate (id a)))" : string
 Sys.parseTree "~f x";
 > val it = "(negate (apply (id f) (id x)))" : string
 
@@ -180,192 +180,189 @@ Sys.parseTree "~f x";
 Sys.parseTree "if a then b else c";
 > val it = "(if (id a) (id b) (id c))" : string
 Sys.parseTree "2 * if a then b else c";
-> val it = "(times (int_literal 2) (if (id a) (id b) (id c)))" : string
+> val it = "(times (intLiteral 2) (if (id a) (id b) (id c)))" : string
 
 (*) Functions and matches
 Sys.parseTree "fn x => x";
 > val it = "(fn (match (idPat x) (id x)))" : string
 Sys.parseTree "fn _ => 1";
-> val it = "(fn (match wildcard (int_literal 1)))" : string
+> val it = "(fn (match (wildcardPat) (intLiteral 1)))" : string
 Sys.parseTree "fn 0 => 1 | x => x";
-> val it = "(fn (match (int_literal_pat 0) (int_literal 1)) (match (idPat x) (id x)))" : string
+> val it = "(fn (match (intLiteralPat 0) (intLiteral 1)) (match (idPat x) (id x)))" : string
 Sys.parseTree "fn x => x + 1";
-> val it = "(fn (match (idPat x) (plus (id x) (int_literal 1))))" : string
+> val it = "(fn (match (idPat x) (plus (id x) (intLiteral 1))))" : string
 Sys.parseTree "case x of 0 => 1 | _ => 2";
-> val it = "(case (id x) (match (int_literal_pat 0) (int_literal 1)) (match wildcard (int_literal 2)))" : string
+> val it = "(case (id x) (match (intLiteralPat 0) (intLiteral 1)) (match (wildcardPat) (intLiteral 2)))" : string
 
 (*) Patterns
 Sys.parseTree "fn (a, b) => a";
 > val it = "(fn (match (tuplePat (idPat a) (idPat b)) (id a)))" : string
 Sys.parseTree "fn () => 1";
-> val it = "(fn (match (tuplePat) (int_literal 1)))" : string
+> val it = "(fn (match (tuplePat) (intLiteral 1)))" : string
 Sys.parseTree "fn x :: xs => x";
-> val it = "(fn (match (cons_pat x :: xs) (id x)))" : string
+> val it = "(fn (match (consPat (idPat x) (idPat xs)) (id x)))" : string
 Sys.parseTree "fn [a, b] => a";
-> val it = "(fn (match (list_pat [a, b]) (id a)))" : string
+> val it = "(fn (match (listPat (idPat a) (idPat b)) (id a)))" : string
 Sys.parseTree "fn {a, b} => a";
-> val it = "(fn (match (record_pat {a = a, b = b}) (id a)))" : string
+> val it = "(fn (match (recordPat (a (idPat a)) (b (idPat b))) (id a)))" : string
 Sys.parseTree "fn {a, ...} => a";
-> val it = "(fn (match (record_pat {a = a, ...}) (id a)))" : string
+> val it = "(fn (match (recordPat (a (idPat a)) ...) (id a)))" : string
 Sys.parseTree "fn all as (a, b) => a";
-> val it = "(fn (match (as_pat all as (a, b)) (id a)))" : string
+> val it = "(fn (match (asPat (idPat all) (tuplePat (idPat a) (idPat b))) (id a)))" : string
 
 (*) Val declarations
 Sys.parseTree "val x = 1";
-> val it = "(val (valBind (idPat x) (int_literal 1)))" : string
+> val it = "(valDecl (valBind (idPat x) (intLiteral 1)))" : string
 Sys.parseTree "val rec f = fn x => x";
-> val it = "(val rec (valBind (idPat f) (fn (match (idPat x) (id x)))))" : string
+> val it = "(valDecl (valBind (idPat f) (fn (match (idPat x) (id x)))))" : string
 Sys.parseTree "val x = 1 and y = 2";
-> val it = "(val (valBind (idPat x) (int_literal 1)) (valBind (idPat y) (int_literal 2)))" : string
+> val it = "(valDecl (valBind (idPat x) (intLiteral 1)) (valBind (idPat y) (intLiteral 2)))" : string
 Sys.parseTree "val (a, b) = p";
-> val it = "(val (valBind (tuplePat (idPat a) (idPat b)) (id p)))" : string
+> val it = "(valDecl (valBind (tuplePat (idPat a) (idPat b)) (id p)))" : string
 
 (*) Fun declarations
 Sys.parseTree "fun f x = x";
-> val it = "(fun (funBind (funMatch f (idPat x) (id x))))" : string
+> val it = "(funDecl (funBind (funMatch f (idPat x) (id x))))" : string
 Sys.parseTree "fun f 0 = 1 | f x = x + 1";
-> val it = "(fun (funBind (funMatch f (int_literal_pat 0) (int_literal 1)) (funMatch f (idPat x) (plus (id x) (int_literal 1)))))" : string
+> val it = "(funDecl (funBind (funMatch f (intLiteralPat 0) (intLiteral 1)) (funMatch f (idPat x) (plus (id x) (intLiteral 1)))))" : string
 Sys.parseTree "fun f x y = x";
-> val it = "(fun (funBind (funMatch f (idPat x) (idPat y) (id x))))" : string
+> val it = "(funDecl (funBind (funMatch f (idPat x) (idPat y) (id x))))" : string
 Sys.parseTree "fun add (a, b) = a + b";
-> val it = "(fun (funBind (funMatch add (tuplePat (idPat a) (idPat b)) (plus (id a) (id b)))))" : string
+> val it = "(funDecl (funBind (funMatch add (tuplePat (idPat a) (idPat b)) (plus (id a) (id b)))))" : string
 Sys.parseTree "fun f x = x and g y = y";
-> val it = "(fun (funBind (funMatch f (idPat x) (id x))) (funBind (funMatch g (idPat y) (id y))))" : string
+> val it = "(funDecl (funBind (funMatch f (idPat x) (id x))) (funBind (funMatch g (idPat y) (id y))))" : string
 
 (*) Let expressions
 Sys.parseTree "let val x = 1 in x end";
-> val it = "(let (val (valBind (idPat x) (int_literal 1))) (id x))" : string
+> val it = "(let (valDecl (valBind (idPat x) (intLiteral 1))) (id x))" : string
 Sys.parseTree "let val x = 1; val y = 2 in x + y end";
-> val it = "(let (val (valBind (idPat x) (int_literal 1))) (val (valBind (idPat y) (int_literal 2))) (plus (id x) (id y)))" : string
+> val it = "(let (valDecl (valBind (idPat x) (intLiteral 1))) (valDecl (valBind (idPat y) (intLiteral 2))) (plus (id x) (id y)))" : string
 
 (*) Type annotations
 Sys.parseTree "1 : int";
-> val it = "(annotatedExp (int_literal 1) (named int))" : string
+> val it = "(annotatedExp (intLiteral 1) (namedType int))" : string
 Sys.parseTree "1 + 2 : int";
-> val it = "(annotatedExp (plus (int_literal 1) (int_literal 2)) (named int))" : string
+> val it = "(annotatedExp (plus (intLiteral 1) (intLiteral 2)) (namedType int))" : string
 Sys.parseTree "x : int list list";
-> val it = "(annotatedExp (id x) (named list (named list (named int))))" : string
+> val it = "(annotatedExp (id x) (namedType list (namedType list (namedType int))))" : string
 Sys.parseTree "f : int -> int -> int";
-> val it = "(annotatedExp (id f) (fnType (named int) (fnType (named int) (named int))))" : string
+> val it = "(annotatedExp (id f) (functionType (namedType int) (functionType (namedType int) (namedType int))))" : string
 Sys.parseTree "x : int * bool * int";
-> val it = "(annotatedExp (id x) (tupleType (named int) (named bool) (named int)))" : string
+> val it = "(annotatedExp (id x) (tupleType (namedType int) (namedType bool) (namedType int)))" : string
 Sys.parseTree "x : {a: int, b: string}";
-> val it = "(annotatedExp (id x) (record_type {a:int, b:string}))" : string
+> val it = "(annotatedExp (id x) (recordType (a (namedType int)) (b (namedType string))))" : string
 Sys.parseTree "x : ('a, 'b) pair";
-> val it = "(annotatedExp (id x) (named pair (tyVar 'a) (tyVar 'b)))" : string
+> val it = "(annotatedExp (id x) (namedType pair (tyVar 'a) (tyVar 'b)))" : string
 Sys.parseTree "x : (int -> int) list";
-> val it = "(annotatedExp (id x) (named list (fnType (named int) (named int))))" : string
+> val it = "(annotatedExp (id x) (namedType list (functionType (namedType int) (namedType int))))" : string
 
 (*) Annotated patterns and return types
 Sys.parseTree "fn (x : int) => x";
-> val it = "(fn (match (annotatedPat (idPat x) (named int)) (id x)))" : string
+> val it = "(fn (match (annotatedPat (idPat x) (namedType int)) (id x)))" : string
 Sys.parseTree "val x : int = 1";
-> val it = "(val (valBind (annotatedPat (idPat x) (named int)) (int_literal 1)))" : string
+> val it = "(valDecl (valBind (annotatedPat (idPat x) (namedType int)) (intLiteral 1)))" : string
 Sys.parseTree "fun f (x : int) : int = x";
-> val it = "(fun (funBind (funMatch f (annotatedPat (idPat x) (named int)) (named int) (id x))))" : string
+> val it = "(funDecl (funBind (funMatch f (annotatedPat (idPat x) (namedType int)) (namedType int) (id x))))" : string
 
 (*) Datatype and type declarations
 Sys.parseTree "datatype color = RED | GREEN";
-> val it = "(datatype_decl datatype color = RED | GREEN)" : string
+> val it = "(datatypeDecl (datatypeBind (id color) (tyCon (id RED)) (tyCon (id GREEN))))" : string
 Sys.parseTree "datatype tree = LEAF of int | NODE of tree * tree";
-> val it = "(datatype_decl datatype tree = LEAF of int | NODE of tree * tree)" : string
+> val it = "(datatypeDecl (datatypeBind (id tree) (tyCon (id LEAF) (namedType int)) (tyCon (id NODE) (tupleType (namedType tree) (namedType tree)))))" : string
 Sys.parseTree "datatype 'a opt = N | S of 'a";
-> val it = "(datatype_decl datatype 'a opt = N | S of 'a)" : string
+> val it = "(datatypeDecl (datatypeBind (tyVar 'a) (id opt) (tyCon (id N)) (tyCon (id S) (tyVar 'a))))" : string
 Sys.parseTree "datatype ('a, 'b) pair = P of 'a * 'b";
-> val it = "(datatype_decl datatype ('a, 'b) pair = P of 'a * 'b)" : string
+> val it = "(datatypeDecl (datatypeBind (tyVar 'a) (tyVar 'b) (id pair) (tyCon (id P) (tupleType (tyVar 'a) (tyVar 'b)))))" : string
 Sys.parseTree "datatype d = A | B and e = C";
-> val it = "(datatype_decl datatype d = A | B and e = C)" : string
+> val it = "(datatypeDecl (datatypeBind (id d) (tyCon (id A)) (tyCon (id B))) (datatypeBind (id e) (tyCon (id C))))" : string
 Sys.parseTree "type point = int * int";
-> val it = "(type_decl type point = int * int)" : string
+> val it = "(typeDecl (typeBind (id point) (tupleType (namedType int) (namedType int))))" : string
 
 (*) Queries: scans, where, yield, join
 Sys.parseTree "from x in [1, 2]";
-> val it = "(from from x in [1, 2])" : string
+> val it = "(from (scan (idPat x) (list (intLiteral 1) (intLiteral 2))))" : string
 Sys.parseTree "from x in [1, 2] yield x + 1";
-> val it = "(from from x in [1, 2] yield x + 1)" : string
+> val it = "(from (scan (idPat x) (list (intLiteral 1) (intLiteral 2))) (yield (plus (id x) (intLiteral 1))))" : string
 Sys.parseTree "from x in xs where x > 1 yield x * 2";
-> val it = "(from from x in xs where x > 1 yield x * 2)" : string
+> val it = "(from (scan (idPat x) (id xs)) (where (gt (id x) (intLiteral 1))) (yield (times (id x) (intLiteral 2))))" : string
 Sys.parseTree "from x in xs, y in ys";
-> val it = "(from from x in xs, y in ys)" : string
+> val it = "(from (scan (idPat x) (id xs)) (scan (idPat y) (id ys)))" : string
 Sys.parseTree "from x = 1";
-> val it = "(from from x = 1)" : string
+> val it = "(from (scan (idPat x) (fromEq (intLiteral 1))))" : string
 Sys.parseTree "from x";
-> val it = "(from from x)" : string
+> val it = "(from (scan (idPat x)))" : string
 Sys.parseTree "from (a, b) in ps";
-> val it = "(from from (a, b) in ps)" : string
+> val it = "(from (scan (tuplePat (idPat a) (idPat b)) (id ps)))" : string
 Sys.parseTree "from x in xs join y in ys on x = y";
-> val it = "(from from x in xs, y in ys on x = y)" : string
+> val it = "(from (scan (idPat x) (id xs)) (scan (idPat y) (id ys) (eq (id x) (id y))))" : string
 Sys.parseTree "from x in xs yield {x, y = x + 1}";
-> val it = "(from from x in xs yield {x, y = x + 1})" : string
+> val it = "(from (scan (idPat x) (id xs)) (yield (record (x (id x)) (y (plus (id x) (intLiteral 1))))))" : string
 Sys.parseTree "from e in emps yield e.name";
-> val it = "(from from e in emps yield #name e)" : string
+> val it = "(from (scan (idPat e) (id emps)) (yield (apply (recordSelector name) (id e))))" : string
 
 (*) Queries: group, compute, order
 Sys.parseTree "from x in xs group x mod 2";
-> val it = "(from from x in xs group x mod 2)" : string
+> val it = "(from (scan (idPat x) (id xs)) (group (mod (id x) (intLiteral 2))))" : string
 Sys.parseTree "from x in xs group {a = x} compute {c = count over ()}";
-> val it = "(from from x in xs group {a = x} compute {c = count over ()})" : string
+> val it = "(from (scan (idPat x) (id xs)) (group (record (a (id x))) (record (c (aggregate (id count) (unitLiteral))))))" : string
 Sys.parseTree "from x in xs group g = {a = x} compute {c = count over ()}";
-> val it = "(from from x in xs group g = {a = x} compute {c = count over ()})" : string
+> val it = "(from (scan (idPat x) (id xs)) (group (id g) (record (a (id x))) (record (c (aggregate (id count) (unitLiteral))))))" : string
 Sys.parseTree "from k in ks order DESC k";
-> val it = "(from from k in ks order DESC k)" : string
+> val it = "(from (scan (idPat k) (id ks)) (order (apply (id DESC) (id k))))" : string
 
 (*) Queries: distinct, unorder, set operations, skip, take
 Sys.parseTree "from i in xs distinct";
-> val it = "(from from i in xs distinct)" : string
+> val it = "(from (scan (idPat i) (id xs)) (distinct))" : string
 Sys.parseTree "from x in xs unorder";
-> val it = "(from from x in xs unorder)" : string
+> val it = "(from (scan (idPat x) (id xs)) (unorder))" : string
 Sys.parseTree "from i in xs intersect ys except zs";
-> val it = "(from from i in xs intersect ys except zs)" : string
+> val it = "(from (scan (idPat i) (id xs)) (intersect (id ys)) (except (id zs)))" : string
 Sys.parseTree "from i in xs union distinct ys";
-> val it = "(from from i in xs union distinct ys)" : string
+> val it = "(from (scan (idPat i) (id xs)) (union distinct (id ys)))" : string
 Sys.parseTree "from i in xs skip 2 take 3";
-> val it = "(from from i in xs skip 2 take 3)" : string
+> val it = "(from (scan (idPat i) (id xs)) (skip (intLiteral 2)) (take (intLiteral 3)))" : string
 Sys.parseTree "from i in xs into f";
-> val it = "(from from i in xs into f)" : string
+> val it = "(from (scan (idPat i) (id xs)) (into (id f)))" : string
 Sys.parseTree "from i in xs through p in f";
-> val it = "(from from i in xs through p in f)" : string
+> val it = "(from (scan (idPat i) (id xs)) (through (idPat p) (id f)))" : string
 
 (*) Quantifier queries
 Sys.parseTree "exists e in emps where e > 1";
-> val it = "(exists exists e in emps where e > 1)" : string
+> val it = "(exists (scan (idPat e) (id emps)) (where (gt (id e) (intLiteral 1))))" : string
 Sys.parseTree "forall e in emps require e > 1";
-> val it = "(forall forall e in emps require e > 1)" : string
+> val it = "(forall (scan (idPat e) (id emps)) (require (gt (id e) (intLiteral 1))))" : string
 Sys.parseTree "from x in xs yield current + 1";
-> val it = "(from from x in xs yield current + 1)" : string
+> val it = "(from (scan (idPat x) (id xs)) (yield (plus (current) (intLiteral 1))))" : string
 
 (*) Constructor patterns
 Sys.parseTree "fn SOME x => x | NONE => 0";
-> val it = "(fn (match (con_pat SOME x) (id x)) (match (idPat NONE) (int_literal 0)))" : string
+> val it = "(fn (match (conPat (id SOME) (idPat x)) (id x)) (match (idPat NONE) (intLiteral 0)))" : string
 Sys.parseTree "fun height Empty = 0 | height (Node (l, r)) = 1";
-> val it = "(fun (funBind (funMatch height (idPat Empty) (int_literal 0)) (funMatch height (con_pat Node (l, r)) (int_literal 1))))" : string
+> val it = "(funDecl (funBind (funMatch height (idPat Empty) (intLiteral 0)) (funMatch height (conPat (id Node) (tuplePat (idPat l) (idPat r))) (intLiteral 1))))" : string
 
 (*) Hardening: tuple access, numeric labels, quoted identifiers
 Sys.parseTree "t.1";
-> val it = "(apply (record_selector #1) (id t))" : string
+> val it = "(apply (recordSelector 1) (id t))" : string
 Sys.parseTree "{1 = true, 2 = 0}";
-> val it = "(record (1 (id true)) (2 (int_literal 0)))" : string
+> val it = "(record (1 (id true)) (2 (intLiteral 0)))" : string
 Sys.parseTree "`o`";
-> val it = "(id o)" : string
+> val it = "(id `o`)" : string
 Sys.parseTree "fun `<<` (a, b) = a";
-> val it = "(fun (funBind (funMatch << (tuplePat (idPat a) (idPat b)) (id a))))" : string
+> val it = "(funDecl (funBind (funMatch << (tuplePat (idPat a) (idPat b)) (id a))))" : string
 
 (*) Hardening: empty queries, record update, typeof
 Sys.parseTree "(from)";
-> val it = "(from from)" : string
+> val it = "(from)" : string
 Sys.parseTree "not exists";
-> val it = "(apply (id not) (exists exists))" : string
+> val it = "(apply (id not) (exists))" : string
 Sys.parseTree "{e replace deptno = 10}";
-> val it = "(record (id e) (replace (deptno (int_literal 10))))" : string
+> val it = "(record (id e) (assignModifier replace (deptno (intLiteral 10))))" : string
 Sys.parseTree "{e extend or skip a = 1, b = 2 remove or skip c}";
-> val it =
->   "(record (id e) (extend or skip (a (int_literal 1)) (b (int_literal 2))) (remove or skip c))"
->   : string
+> val it = "(record (id e) (assignModifier extend or skip (a (intLiteral 1)) (b (intLiteral 2))) (removeModifier remove or skip c))" : string
 Sys.parseTree "{e replace lenient all f rename b = a}";
-> val it = "(record (id e) (replace lenient all (id f)) (rename (b a)))"
->   : string
+> val it = "(record (id e) (allModifier replace lenient all (id f)) (renameModifier rename (b a)))" : string
 Sys.parseTree "x : typeof y";
-> val it = "(annotatedExp (id x) (expression_type typeof y))" : string
+> val it = "(annotatedExp (id x) (expressionType (id y)))" : string
 
 (* A parenthesized node takes the position of its parentheses, which
  * the parser can only tell it after building it. Every kind of node

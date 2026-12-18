@@ -18,12 +18,28 @@
  */
 package net.hydromatic.morel;
 
+import static java.lang.String.format;
+import static net.hydromatic.morel.TestUtils.getBaseDir;
 import static net.hydromatic.morel.parse.Parsers.unquoteCharLiteral;
 import static net.hydromatic.morel.parse.Parsers.unquoteIdentifier;
 import static net.hydromatic.morel.parse.Parsers.unquoteString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.junit.jupiter.api.Assertions.fail;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.hydromatic.morel.ast.AstDumper;
+import net.hydromatic.morel.ast.AstNode;
+import net.hydromatic.morel.parse.MorelParserImpl;
 import net.hydromatic.morel.parse.Parsers;
 import org.junit.jupiter.api.Test;
 
@@ -100,6 +116,60 @@ public class ParserTest {
   private void assertUnquote(String s, char c) {
     assertThat(unquoteCharLiteral("#" + s), is("" + c));
     assertThat(unquoteString(s), is("" + c));
+  }
+
+  /**
+   * Parses every statement of every script and dumps it, as {@code
+   * Sys.parseTree} would; fails if the dumper does not know a kind of node.
+   */
+  @Test
+  void testDumpEveryStatement() throws IOException {
+    final File scriptDir =
+        new File(getBaseDir(ParserTest.class), "src/test/resources/script");
+    final List<Path> paths;
+    try (Stream<Path> stream = Files.walk(scriptDir.toPath())) {
+      paths =
+          stream
+              .filter(p -> p.toString().endsWith(".smli"))
+              .sorted()
+              .collect(Collectors.toList());
+    }
+    int count = 0;
+    for (Path path : paths) {
+      // A statement is the lines up to one that ends with ";", skipping
+      // expected output ("> ..."). A statement that does not parse, such
+      // as one that tests a syntax error, is skipped.
+      final StringBuilder b = new StringBuilder();
+      for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+        if (line.startsWith(">")) {
+          continue;
+        }
+        b.append(line).append('\n');
+        if (!line.trim().endsWith(";")) {
+          continue;
+        }
+        final String statement = b.toString();
+        b.setLength(0);
+        final AstNode node;
+        try {
+          node =
+              new MorelParserImpl(new StringReader(statement))
+                  .statementSemicolonOrEof();
+        } catch (Exception | Error e) {
+          continue;
+        }
+        if (node == null) {
+          continue;
+        }
+        try {
+          AstDumper.dump(node);
+          ++count;
+        } catch (RuntimeException e) {
+          fail(format("%s: cannot dump %s", path, statement), e);
+        }
+      }
+    }
+    assertThat(count, greaterThan(8_000));
   }
 
   @Test
