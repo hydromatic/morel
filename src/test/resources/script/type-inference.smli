@@ -321,7 +321,7 @@ let fun minus (a, b) = a - b in minus (1.5, 0.25) end;
 let fun minus (a, b) = a - b in minus (3, 1) end;
 > val it = 2 : int
 let fun minus (a, b) = a - b in (minus (1.5, 0.25), minus (3, 1)) end;
-> stdIn:1.1-1.70 Error: Cannot deduce type: conflict: real vs int
+> stdIn:1.1-1.70 Error: Cannot deduce type: conflict: int vs real
 >   raised at: stdIn:1.1-1.70
 
 (*) Record types, including duplicate fields
@@ -564,7 +564,7 @@ and y = ("hello", "world");
 
 (*) Cannot be typed, since the parameter f is in a monomorphic position
 :t fn f => (f true, f 0);
-> stdIn:1.1-1.22 Error: Cannot deduce type: conflict: int vs bool
+> stdIn:1.1-1.22 Error: Cannot deduce type: conflict: bool vs int
 >   raised at: stdIn:1.1-1.22
 
 (*) Recursive function types

@@ -411,7 +411,7 @@ case {r=true, s=1} of {r: bool, s} => s;
 > val it = 1 : int
 (*) The annotation constrains the type, and so can be wrong.
 val {r: bool, s} = {r=1, s=2};
-> stdIn:1.1-1.30 Error: Cannot deduce type: conflict: int vs bool
+> stdIn:1.1-1.30 Error: Cannot deduce type: conflict: bool vs int
 >   raised at: stdIn:1.1-1.30
 
 (* An ellipsis under a constructor, in a tuple or in a list stands for the

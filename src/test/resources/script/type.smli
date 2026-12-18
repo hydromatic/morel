@@ -61,7 +61,7 @@ val {1=a,2=b} = ("a", true);
 
 (*) 'replace' does not permit a field to change type.
 {{i=1,j="a"} replace i="b"};
-> stdIn:1.1-1.28 Error: Cannot deduce type: conflict: string vs int
+> stdIn:1.1-1.28 Error: Cannot deduce type: conflict: int vs string
 >   raised at: stdIn:1.1-1.28
 
 (*) A field that does not exist is an error.
@@ -883,10 +883,10 @@ id_list [1,2];
 id_list ["a","b"];
 > val it = ["a","b"] : string list
 id_list (true, 1);
-> stdIn:1.1-1.18 Error: Cannot deduce type: conflict: bool * int vs 'a list
+> stdIn:1.1-1.18 Error: Cannot deduce type: conflict: 'a list vs bool * int
 >   raised at: stdIn:1.1-1.18
 id_list (bag [false,true]);
-> stdIn:1.1-1.27 Error: Cannot deduce type: conflict: 'a list vs 'b bag
+> stdIn:1.1-1.27 Error: Cannot deduce type: conflict: 'a bag vs 'b list
 >   raised at: stdIn:1.1-1.27
 
 (* In a conflict or a cycle, a type variable is named 'a, 'b, ... in
@@ -940,7 +940,7 @@ first_pair [(1,2),(3,4)];
 first_pair [("a","b"),("c","d")];
 > val it = ("a","b") : string * string
 first_pair [("a",true),("c",false)];
-> stdIn:1.1-1.36 Error: Cannot deduce type: conflict: string vs bool
+> stdIn:1.1-1.36 Error: Cannot deduce type: conflict: bool vs string
 >   raised at: stdIn:1.1-1.36
 first_pair (bag [("a","b"),("c","d")]);
 > stdIn:1.1-1.39 Error: Cannot deduce type: conflict: 'a bag vs ('b * 'b) list
@@ -1655,22 +1655,22 @@ val w = [1] : my_list;
 (* A type in an error message is written in the syntax types are written in,
  * not the unifier's internal form. *)
 val a: int * int = 1;
-> stdIn:1.1-1.21 Error: Cannot deduce type: conflict: int * int vs int
+> stdIn:1.1-1.21 Error: Cannot deduce type: conflict: int vs int * int
 >   raised at: stdIn:1.1-1.21
 val b: {x: int} = 1;
-> stdIn:1.1-1.20 Error: Cannot deduce type: conflict: {x:int} vs int
+> stdIn:1.1-1.20 Error: Cannot deduce type: conflict: int vs {x:int}
 >   raised at: stdIn:1.1-1.20
 val c: int list = "a";
 > stdIn:1.1-1.22 Error: Cannot deduce type: conflict: int list vs string
 >   raised at: stdIn:1.1-1.22
 val d: int -> int = 1;
-> stdIn:1.1-1.22 Error: Cannot deduce type: conflict: int -> int vs int
+> stdIn:1.1-1.22 Error: Cannot deduce type: conflict: int vs int -> int
 >   raised at: stdIn:1.1-1.22
 val e: int option = "a";
 > stdIn:1.1-1.24 Error: Cannot deduce type: conflict: int option vs string
 >   raised at: stdIn:1.1-1.24
 val f: int bag = [1];
-> stdIn:1.1-1.21 Error: Cannot deduce type: conflict: int bag vs 'a list
+> stdIn:1.1-1.21 Error: Cannot deduce type: conflict: 'a list vs int bag
 >   raised at: stdIn:1.1-1.21
 
 (*) A compound element of a postfix type constructor is parenthesized.

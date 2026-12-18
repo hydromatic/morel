@@ -238,12 +238,30 @@ public class MartelliUnifier extends Unifier {
    * <p>The variables are free: the unifier substitutes each variable that it
    * solves into the pairs that remain, so none is known by the time a pair
    * conflicts.
+   *
+   * <p>The two terms are printed in a fixed order: the one that sorts first,
+   * ignoring the names of type variables, comes first. Which term is on which
+   * side of the pair says nothing about which is expected and which actual,
+   * because the pair often comes from two constraints that met in a variable,
+   * so we do not let the order of the pair decide. (See [MOREL-357].)
    */
   private static String conflict(Term left, Term right) {
+    if (sortKey(right).compareTo(sortKey(left)) < 0) {
+      return conflict(right, left);
+    }
     final Map<Variable, String> varNames = new HashMap<>();
     final String left2 = render(left, varNames);
     final String right2 = render(right, varNames);
     return "conflict: " + left2 + " vs " + right2;
+  }
+
+  /**
+   * Returns a term as it would be rendered, with each type variable replaced by
+   * {@code '}, so that the order of two terms does not depend on how their
+   * variables are named.
+   */
+  private static String sortKey(Term term) {
+    return render(term, new HashMap<>()).replaceAll("'[a-z]+", "'");
   }
 
   /**
