@@ -18,8 +18,8 @@
  *
  * Type inference tests.
  *
- * Generally, each test will use '>type' rather than '> val', so that
- * Morel just infers the type, and does not execute.
+ * Generally, each test starts with ':t', so that Morel just infers
+ * the type, and does not execute.
  *)
 Sys.set ("lineWidth", 78);
 > val it = () : unit
