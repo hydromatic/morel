@@ -35,7 +35,7 @@ every Morel program.
 
 <pre>
 type <a id='unit' href="#unit-impl">unit</a>
-type <a id='exn' href="#exn-impl">exn</a> = exn
+type <a id='exn' href="#exn-impl">exn</a>
 datatype <a id='order' href="#order-impl">order</a> = LESS | EQUAL | GREATER
 
 exception <a id='Bind' href="#Bind-impl">Bind</a>

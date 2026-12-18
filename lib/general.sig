@@ -37,7 +37,7 @@ sig
    * is the type of exceptions. Every exception constructor creates a value
    * of this type, and the `raise` and `handle` constructs operate on it.
    *)
-  type exn = exn
+  type exn
 
   (** is raised when pattern matching fails in a `val` binding. *)
   exception Bind
