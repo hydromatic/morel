@@ -1764,6 +1764,10 @@ public class Resolver {
         return core.functionLiteral(typeMap.typeSystem, op.toWord());
       }
     }
+    final Core.@Nullable Literal member = overloadedMember(fn, argType);
+    if (member != null) {
+      return member;
+    }
     Binding top = fn.op == Op.ID ? env.getTop(((Ast.Id) fn).name) : null;
     if (fn.op == Op.ID // TODO: change to 'top != null'
         && resolvedOverloads.containsKey(((Ast.Id) fn).name)) {
@@ -1798,6 +1802,55 @@ public class Resolver {
     } else {
       return toCore(fn);
     }
+  }
+
+  /**
+   * If {@code fn} is an overloaded member of a built-in structure, such as
+   * {@code Range.contains}, returns a literal of the built-in whose type
+   * accepts {@code argType}; otherwise null.
+   */
+  private Core.@Nullable Literal overloadedMember(Ast.Exp fn, Type argType) {
+    if (!(fn instanceof Ast.Apply)) {
+      return null;
+    }
+    final Ast.Apply apply = (Ast.Apply) fn;
+    if (!(apply.fn instanceof Ast.RecordSelector)
+        || !(apply.arg instanceof Ast.Id)) {
+      return null;
+    }
+    final String structureName = ((Ast.Id) apply.arg).name;
+    final Binding binding = env.getOpt(structureName);
+    final BuiltIn.Structure structure = BuiltIn.BY_STRUCTURE.get(structureName);
+    if (binding == null || !binding.builtIn || structure == null) {
+      return null;
+    }
+    final List<BuiltIn> overloads =
+        structure.overloads.get(((Ast.RecordSelector) apply.fn).name);
+    if (overloads.size() < 2) {
+      return null;
+    }
+    final TypeSystem typeSystem = typeMap.typeSystem;
+    for (BuiltIn builtIn : overloads) {
+      final Type type = builtIn.typeFunction.apply(typeSystem);
+      if (!type.canCallArgOf(argType)) {
+        continue;
+      }
+      if (!(type instanceof ForallType)) {
+        return core.functionLiteral(type, builtIn);
+      }
+      // Instantiate the type variables that the argument determines, as in
+      // "forall 'a. 'a range -> 'a -> bool" applied to "int range".
+      final ForallType forallType = (ForallType) type;
+      final FnType fnType = (FnType) forallType.type;
+      final Map<Integer, Type> substitution =
+          requireNonNull(fnType.paramType.unifyWith(argType));
+      final List<Type> types = new ArrayList<>();
+      for (int i = 0; i < forallType.parameterCount; i++) {
+        types.add(substitution.getOrDefault(i, typeSystem.typeVariable(i)));
+      }
+      return core.functionLiteral(typeSystem.apply(type, types), builtIn);
+    }
+    return null;
   }
 
   /**

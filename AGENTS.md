@@ -235,6 +235,9 @@ When implementing a structure from the
    the two. Wrap reserved-word names (e.g., `take`, `order`, `exists`) and
    operator symbols (e.g., `^`, `<`, `@`) in backticks. Comment out
    unimplemented entries with a block comment so they remain visible.
+   A member with several `BuiltIn` constants of the same name, such as
+   `Range.contains`, is overloaded: give it one `val` spec per constant,
+   first the one that the member's value is (the first in `BuiltIn`).
 
    **Spec-attribute convention.** Use attributes in `.sig` files to carry
    metadata for generated docs and lint checks.

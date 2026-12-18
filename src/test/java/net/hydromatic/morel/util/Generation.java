@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -865,17 +866,18 @@ public class Generation {
           used.add(op);
         }
       }
-      // Second pass: assign anchors, using name-fn if name is already taken.
+      // Second pass: assign anchors, using name-fn if an operator has taken
+      // name. An overloaded name, such as "contains" in Range, has several
+      // functions; the second is name-2 (or name-fn-2), and so on.
       final Map<FnDef, String> result = new LinkedHashMap<>();
+      final Map<String, Integer> counts = new HashMap<>();
       for (FnDef fn : fns) {
         final String name = fn.canonicalName();
         String anchor = operatorAnchor(name);
         if (anchor == null) {
-          anchor = name;
-          if (!used.add(anchor)) {
-            anchor = name + "-fn";
-            used.add(anchor);
-          }
+          final String base = used.contains(name) ? name + "-fn" : name;
+          final int count = counts.merge(name, 1, Integer::sum);
+          anchor = count > 1 ? base + "-" + count : base;
         }
         result.put(fn, anchor);
       }

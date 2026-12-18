@@ -27,6 +27,7 @@ import static net.hydromatic.morel.type.PrimitiveType.STRING;
 import static net.hydromatic.morel.type.PrimitiveType.UNIT;
 import static net.hydromatic.morel.type.PrimitiveType.WORD;
 import static net.hydromatic.morel.util.Static.SKIP;
+import static net.hydromatic.morel.util.Static.transformEager;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
@@ -36,6 +37,7 @@ import com.google.common.collect.ImmutableSortedMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
@@ -6389,9 +6391,12 @@ public enum BuiltIn {
   static {
     ImmutableMap.Builder<String, BuiltIn> byMlName = ImmutableMap.builder();
     // Use TreeMap<String, BuiltIn> for each structure member map so that
-    // overloaded methods (e.g. multiple "contains" variants) do not cause
-    // duplicate-key errors; the first occurrence wins.
+    // overloaded members (e.g. the three "Range.contains") do not cause
+    // duplicate-key errors; the first occurrence wins, and is the member's
+    // value. All occurrences are in the structure's overloads.
     final SortedMap<String, SortedMap<String, BuiltIn>> map = new TreeMap<>();
+    final Map<String, ImmutableListMultimap.Builder<String, BuiltIn>>
+        overloadMap = new TreeMap<>();
     forEachAlias(byMlName::put);
     for (BuiltIn builtIn : values()) {
       if (builtIn.structure.equals("Top")) {
@@ -6408,6 +6413,10 @@ public enum BuiltIn {
               memberMap.putIfAbsent(builtIn.mlName, builtIn);
               return memberMap;
             });
+        overloadMap
+            .computeIfAbsent(
+                builtIn.structure, s -> ImmutableListMultimap.builder())
+            .put(builtIn.mlName, builtIn);
       }
     }
     BY_ML_NAME = byMlName.build();
@@ -6415,7 +6424,12 @@ public enum BuiltIn {
         ImmutableSortedMap.naturalOrder();
     map.forEach(
         (structure, memberMap) ->
-            b.put(structure, new Structure(structure, memberMap)));
+            b.put(
+                structure,
+                new Structure(
+                    structure,
+                    memberMap,
+                    requireNonNull(overloadMap.get(structure)).build())));
     BY_STRUCTURE = b.build();
     final ImmutableListMultimap.Builder<String, BuiltIn> methodBuilder =
         ImmutableListMultimap.builder();
@@ -6687,9 +6701,20 @@ public enum BuiltIn {
             structure -> {
               nameTypes.clear();
               structure.memberMap.forEach(
-                  (name, builtIn) ->
-                      nameTypes.add(
-                          name, builtIn.typeFunction.apply(typeSystem)));
+                  (name, builtIn) -> {
+                    // A member with several built-ins, such as
+                    // "Range.contains", is overloaded.
+                    final List<BuiltIn> overloads =
+                        structure.overloads.get(name);
+                    nameTypes.add(
+                        name,
+                        overloads.size() > 1
+                            ? typeSystem.multi(
+                                transformEager(
+                                    overloads,
+                                    b -> b.typeFunction.apply(typeSystem)))
+                            : builtIn.typeFunction.apply(typeSystem));
+                  });
               consumer.accept(structure, typeSystem.recordType(nameTypes));
             });
   }
@@ -6794,11 +6819,26 @@ public enum BuiltIn {
   /** Built-in structure. */
   public static class Structure {
     public final String name;
+    /**
+     * Built-in for each member. For an overloaded member, the first of its
+     * overloads.
+     */
     public final SortedMap<String, BuiltIn> memberMap;
+    /**
+     * Built-ins for each member, in declaration order. A member with more than
+     * one, such as "Range.contains", is overloaded: its type is a {@link
+     * net.hydromatic.morel.type.MultiType}, and a call goes to the built-in
+     * whose type accepts the argument.
+     */
+    public final ImmutableListMultimap<String, BuiltIn> overloads;
 
-    Structure(String name, SortedMap<String, BuiltIn> memberMap) {
+    Structure(
+        String name,
+        SortedMap<String, BuiltIn> memberMap,
+        ImmutableListMultimap<String, BuiltIn> overloads) {
       this.name = requireNonNull(name, "name");
       this.memberMap = ImmutableSortedMap.copyOf(memberMap);
+      this.overloads = requireNonNull(overloads);
     }
   }
 

@@ -53,14 +53,18 @@ datatype 'a <a id='range' href="#range-impl">range</a>
   | OPEN_CLOSED of 'a * 'a
   | POINT of 'a
 
-val <a id='contains' href="#contains-impl">contains</a> : 'a discrete_set -> 'a -> bool
+val <a id='contains' href="#contains-impl">contains</a> : 'a range -> 'a -> bool
+val <a id='contains-2' href="#contains-2-impl">contains</a> : 'a continuous_set -> 'a -> bool
+val <a id='contains-3' href="#contains-3-impl">contains</a> : 'a discrete_set -> 'a -> bool
 val <a id='toBag' href="#toBag-impl">toBag</a> : 'a discrete_set -> 'a bag
 val <a id='toList' href="#toList-impl">toList</a> : 'a discrete_set -> 'a list
 val <a id='continuousSetOf' href="#continuousSetOf-impl">continuousSetOf</a> : 'a range list -> 'a continuous_set
 val <a id='discreteSetOf' href="#discreteSetOf-impl">discreteSetOf</a> : 'a range list -> 'a discrete_set
 val <a id='flatten' href="#flatten-impl">flatten</a> : 'a range list -> 'a list
-val <a id='ranges' href="#ranges-impl">ranges</a> : 'a discrete_set -> 'a range list
-val <a id='complement' href="#complement-impl">complement</a> : 'a discrete_set -> 'a discrete_set
+val <a id='ranges' href="#ranges-impl">ranges</a> : 'a continuous_set -> 'a range list
+val <a id='ranges-2' href="#ranges-2-impl">ranges</a> : 'a discrete_set -> 'a range list
+val <a id='complement' href="#complement-impl">complement</a> : 'a continuous_set -> 'a continuous_set
+val <a id='complement-2' href="#complement-2-impl">complement</a> : 'a discrete_set -> 'a discrete_set
 </pre>
 
 <a id="continuous_set-impl"></a>
@@ -95,9 +99,20 @@ The constructors and their meanings are:
 <a id="contains-impl"></a>
 <h3><code>contains</code></h3>
 
-`contains ds x` (or `ds.contains x`) returns `true` if `x` is a member of discrete set `ds`.
+`contains r x` (or `r.contains x`) returns `true` if `x` is in range `r`.
 
-The ordering is implicit, derived from the type `α`.
+`contains` is overloaded: it also takes a `continuous_set` or a
+`discrete_set`. The ordering is implicit, derived from the type `α`.
+
+<a id="contains-2-impl"></a>
+<h3><code>contains</code></h3>
+
+`contains cs x` (or `cs.contains x`) returns `true` if `x` is a member of continuous set `cs`.
+
+<a id="contains-3-impl"></a>
+<h3><code>contains</code></h3>
+
+`contains ds x` (or `ds.contains x`) returns `true` if `x` is a member of discrete set `ds`.
 
 <a id="toBag-impl"></a>
 <h3><code>toBag</code></h3>
@@ -177,9 +192,20 @@ val it = [1.0,3.0,1.0] : real list
 <a id="ranges-impl"></a>
 <h3><code>ranges</code></h3>
 
+`ranges cs` (or `cs.ranges ()`) returns the list of ranges in the continuous set `cs`.
+
+<a id="ranges-2-impl"></a>
+<h3><code>ranges</code></h3>
+
 `ranges ds` (or `ds.ranges ()`) returns the list of ranges in the discrete set `ds`.
 
 <a id="complement-impl"></a>
+<h3><code>complement</code></h3>
+
+`complement cs` (or `cs.complement ()`) returns the complement of continuous set `cs`: a continuous set
+containing all values of the element type not in `cs`.
+
+<a id="complement-2-impl"></a>
 <h3><code>complement</code></h3>
 
 `complement ds` (or `ds.complement ()`) returns the complement of discrete set `ds`: a discrete set containing all

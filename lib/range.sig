@@ -64,10 +64,19 @@ sig
   datatype 'a range = ALL | AT_LEAST of 'a | AT_MOST of 'a | CLOSED of 'a * 'a | CLOSED_OPEN of 'a * 'a | GREATER_THAN of 'a | LESS_THAN of 'a | OPEN of 'a * 'a | OPEN_CLOSED of 'a * 'a | POINT of 'a
 
   (**
-   * returns `true` if `x` is a member of discrete set `ds`.
+   * returns `true` if `x` is in range `r`.
    *
-   * The ordering is implicit, derived from the type `α`.
+   * `contains` is overloaded: it also takes a `continuous_set` or a
+   * `discrete_set`. The ordering is implicit, derived from the type `α`.
    *)
+  val contains : 'a range -> 'a -> bool
+      [@@method] [@@prototype "contains r x"]
+
+  (** returns `true` if `x` is a member of continuous set `cs`. *)
+  val contains : 'a continuous_set -> 'a -> bool
+      [@@method] [@@prototype "contains cs x"]
+
+  (** returns `true` if `x` is a member of discrete set `ds`. *)
   val contains : 'a discrete_set -> 'a -> bool
       [@@method] [@@prototype "contains ds x"]
 
@@ -148,9 +157,20 @@ sig
    *)
   val flatten : 'a range list -> 'a list [@@prototype "flatten ranges"]
 
+  (** returns the list of ranges in the continuous set `cs`. *)
+  val ranges : 'a continuous_set -> 'a range list
+      [@@method] [@@prototype "ranges cs"]
+
   (** returns the list of ranges in the discrete set `ds`. *)
   val ranges : 'a discrete_set -> 'a range list
       [@@method] [@@prototype "ranges ds"]
+
+  (**
+   * returns the complement of continuous set `cs`: a continuous set
+   * containing all values of the element type not in `cs`.
+   *)
+  val complement : 'a continuous_set -> 'a continuous_set
+      [@@method] [@@prototype "complement cs"]
 
   (**
    * returns the complement of discrete set `ds`: a discrete set containing all
