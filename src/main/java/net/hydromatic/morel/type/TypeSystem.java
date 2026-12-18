@@ -45,6 +45,7 @@ import java.util.function.Function;
 import net.hydromatic.morel.ast.Ast;
 import net.hydromatic.morel.ast.Core;
 import net.hydromatic.morel.ast.Op;
+import net.hydromatic.morel.ast.Pos;
 import net.hydromatic.morel.compile.BuiltIn;
 import net.hydromatic.morel.compile.NameGenerator;
 import net.hydromatic.morel.eval.Codes;
@@ -89,7 +90,7 @@ public class TypeSystem {
       Object o = ComparableSingletonList.of(tyConName);
       if (dataType.name.equals(BuiltIn.Datatype.VARIANT.mlName())) {
         // Nullary variant constructors: create proper variant instance.
-        o = Variants.fromConstructor(tyConName, Unit.INSTANCE, this);
+        o = Variants.fromConstructor(tyConName, Unit.INSTANCE, this, Pos.ZERO);
       }
       if (dataType.name.equals(BuiltIn.Datatype.PSEUDO_BOOL.mlName())) {
         // Boolean constructors: bind primitive values 'true' and 'false'.

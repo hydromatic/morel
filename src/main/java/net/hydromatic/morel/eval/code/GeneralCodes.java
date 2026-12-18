@@ -39,6 +39,7 @@ import net.hydromatic.morel.eval.Applicable1;
 import net.hydromatic.morel.eval.Applicable2;
 import net.hydromatic.morel.eval.Applicable3;
 import net.hydromatic.morel.eval.BuiltInExn;
+import net.hydromatic.morel.eval.Codes;
 import net.hydromatic.morel.eval.Codes.Typed;
 import net.hydromatic.morel.eval.Comparators;
 import net.hydromatic.morel.eval.MorelRuntimeException;
@@ -764,7 +765,7 @@ public final class GeneralCodes {
     // Special handling for "variant" datatype: create Variant instances.
     if (dataType instanceof DataType
         && ((DataType) dataType).name.equals("variant")) {
-      return new ValueTyCon(name);
+      return new ValueTyCon(name, Pos.ZERO);
     }
     // Standard datatype constructor - return List
     return new BaseApplicable1(BuiltIn.Z_TY_CON) {
@@ -788,12 +789,19 @@ public final class GeneralCodes {
    * {@code apply(Stack, Object)} is called and provides access to {@link
    * TypeSystem} via {@link Session}.
    */
-  static class ValueTyCon extends ApplicableImpl {
+  static class ValueTyCon extends ApplicableImpl implements Codes.Positioned {
     private final String tyConName;
+    private final Pos pos;
 
-    ValueTyCon(String tyConName) {
+    ValueTyCon(String tyConName, Pos pos) {
       super(BuiltIn.Z_TY_CON);
       this.tyConName = tyConName;
+      this.pos = pos;
+    }
+
+    @Override
+    public Applicable withPos(Pos pos) {
+      return new ValueTyCon(tyConName, pos);
     }
 
     @Override
@@ -809,7 +817,7 @@ public final class GeneralCodes {
             format("Variant constructor %s requires TypeSystem", tyConName));
       }
       // Create Value instance based on constructor name
-      return Variants.fromConstructor(tyConName, arg, typeSystem);
+      return Variants.fromConstructor(tyConName, arg, typeSystem, pos);
     }
   }
 }

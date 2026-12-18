@@ -80,5 +80,10 @@ Variant.parse "42";
 > val it = 42 : int variant
 Variant.parse "true";
 > val it = true : bool variant
+Variant.parse "CONSTANT \"LESS\"";
+> val it = LESS : order variant
+Variant.parse "CONSTANT \"missing\"";
+> uncaught exception Fail [Fail: unknown constructor: missing]
+>   raised at: stdIn:1.1-1.37
 
 (*) End variant.smli

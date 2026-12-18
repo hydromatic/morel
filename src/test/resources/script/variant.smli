@@ -136,18 +136,23 @@ RECORD [("name", STRING "Alice"), ("age", INT 30), ("b", BOOL true), ("i", INT 4
 CONSTANT "LESS";
 > val it = LESS : order variant
 
-(*) TODO: better error message
+(*) CONSTANT constructor - unknown constructor
 CONSTANT "missing";
-> java.lang.IllegalArgumentException: Unknown constructor: missing
+> uncaught exception Fail [Fail: unknown constructor: missing]
+>   raised at: stdIn:1.1-1.19
 
 (*) CONSTRUCT constructor - unary constructor
 CONSTRUCT ("SOME", INT 42);
 > val it = SOME 42 : int option variant
 
-(*) CONSTRUCT constructor - constructor with tuple
-(* The "$list" isn't pretty. It's because CONS belongs to an internal datatype. *)
+(* CONSTRUCT constructor - constructors of an internal datatype ("$list")
+ * are unknown *)
 CONSTRUCT ("CONS", RECORD [("1", INT 1), ("2", CONSTANT "NIL")]);
-> val it = CONS (1,NIL) : (int * 'a $list) $list variant
+> uncaught exception Fail [Fail: unknown constructor: NIL]
+>   raised at: stdIn:1.48-1.62
+CONSTRUCT ("CONS", RECORD [("1", INT 1), ("2", LIST [])]);
+> uncaught exception Fail [Fail: unknown constructor: CONS]
+>   raised at: stdIn:1.1-1.58
 
 (*) List of homogeneous records
 LIST [

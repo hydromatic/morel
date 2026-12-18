@@ -763,31 +763,44 @@ public final class SysCodes {
   }
 
   /** @see BuiltIn#VARIANT_PARSE */
-  private static final Typed VARIANT_PARSE = new VariantParser(null);
+  private static final Typed VARIANT_PARSE = new VariantParser(null, Pos.ZERO);
 
   /**
    * Implementation of {@link #VARIANT_PARSE}.
    *
    * <p>It implements {@link Typed} only because the implementation needs a
-   * {@link TypeSystem} value.
+   * {@link TypeSystem} value, and {@link Codes.Positioned} so that an error,
+   * such as an unknown constructor, says where it was raised.
    */
   static class VariantParser extends BaseApplicable1<Variant, String>
-      implements Typed {
+      implements Typed, Codes.Positioned {
     private final @Nullable TypeSystem typeSystem;
+    private final Pos pos;
 
-    VariantParser(@Nullable TypeSystem typeSystem) {
+    VariantParser(@Nullable TypeSystem typeSystem, Pos pos) {
       super(BuiltIn.VARIANT_PARSE);
       this.typeSystem = typeSystem;
+      this.pos = pos;
     }
 
     @Override
     public Applicable withType(TypeSystem typeSystem, Type ignored, Pos pos) {
-      return new VariantParser(requireNonNull(typeSystem));
+      return new VariantParser(requireNonNull(typeSystem), pos);
+    }
+
+    @Override
+    public Applicable withPos(Pos pos) {
+      return new VariantParser(typeSystem, pos);
     }
 
     @Override
     public Variant apply(String s) {
-      return Variants.parse(s, requireNonNull(typeSystem));
+      try {
+        return Variants.parse(s, requireNonNull(typeSystem));
+      } catch (MorelRuntimeException e) {
+        // Such as "Fail", for an unknown constructor.
+        throw e.withPos(pos);
+      }
     }
   }
 

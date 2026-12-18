@@ -22,6 +22,7 @@ import static java.lang.String.format;
 
 import com.google.common.collect.ImmutableList;
 import java.util.List;
+import net.hydromatic.morel.ast.Pos;
 import net.hydromatic.morel.compile.BuiltIn;
 import net.hydromatic.morel.type.PrimitiveType;
 import net.hydromatic.morel.type.Type;
@@ -48,11 +49,12 @@ public class Variants {
    * @param name Constructor name (e.g., "INT", "BOOL", "LIST")
    * @param arg Constructor argument
    * @param typeSystem Type system for looking up types
+   * @param pos Position of the call, for an error
    * @return Value instance with appropriate type
    */
   @SuppressWarnings("unchecked")
   public static Variant fromConstructor(
-      String name, Object arg, TypeSystem typeSystem) {
+      String name, Object arg, TypeSystem typeSystem, Pos pos) {
     switch (name) {
       case "UNIT":
         return Variant.unit();
@@ -90,13 +92,13 @@ public class Variants {
         return Variant.ofRecord(typeSystem, nameValues);
       case "CONSTANT":
         // Nullary datatype constructor
-        return Variant.ofConstant(typeSystem, (String) arg);
+        return Variant.ofConstant(typeSystem, (String) arg, pos);
       case "CONSTRUCT":
         // Unary datatype constructor with value
         final List<Object> list = (List<Object>) arg;
         final String conName = (String) list.get(0);
         final Variant conArg = (Variant) list.get(1);
-        return Variant.ofConstructor(typeSystem, conName, conArg);
+        return Variant.ofConstructor(typeSystem, conName, conArg, pos);
       default:
         throw new IllegalArgumentException(
             format("Unknown variant constructor: %s", name));
@@ -491,7 +493,7 @@ public class Variants {
         final Variant conValue = parseValue();
         skipWhitespace();
         expect(")");
-        return fromConstructor(conName, conValue, typeSystem);
+        return fromConstructor(conName, conValue, typeSystem, Pos.ZERO);
       }
       // Check for CONSTANT, e.g. CONSTANT "LESS"
       if (tryConsume("CONSTANT")) {
@@ -499,7 +501,7 @@ public class Variants {
         expect("\"");
         final String conName = parseStringContent();
         expect("\"");
-        return fromConstructor("CONSTANT", conName, typeSystem);
+        return fromConstructor("CONSTANT", conName, typeSystem, Pos.ZERO);
       }
       // Try VARIANT_NONE and VARIANT_SOME constructors
       if (tryConsume("VARIANT_NONE")) {

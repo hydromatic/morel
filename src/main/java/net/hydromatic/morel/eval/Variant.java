@@ -41,6 +41,7 @@ import java.util.SortedMap;
 import java.util.function.BiConsumer;
 import net.hydromatic.morel.ast.Core;
 import net.hydromatic.morel.ast.Op;
+import net.hydromatic.morel.ast.Pos;
 import net.hydromatic.morel.compile.BuiltIn;
 import net.hydromatic.morel.type.DataType;
 import net.hydromatic.morel.type.ListType;
@@ -206,17 +207,30 @@ public class Variant extends AbstractImmutableList<Object> {
   }
 
   /**
+   * Looks up a datatype constructor by name, for {@code CONSTANT} and {@code
+   * CONSTRUCT}; raises {@code Fail} if there is none, or if it belongs to an
+   * internal datatype (such as {@code CONS} of {@code $list}).
+   */
+  private static TypeCon lookupTyCon(
+      TypeSystem typeSystem, String conName, Pos pos) {
+    final TypeCon typeCon = typeSystem.lookupTyCon(conName);
+    if (typeCon == null || typeCon.dataType.name.startsWith("$")) {
+      throw new MorelRuntimeException(
+          BuiltInExn.FAIL, format("unknown constructor: %s", conName), pos);
+    }
+    return typeCon;
+  }
+
+  /**
    * Returns a variant that is a call to a constant (zero-argument constructor).
    *
    * <p>For example, given the datatype declaration {@code datatype foo = BAR |
    * BAZ of int}, {@code CONSTANT "BAR"} returns a Variant with type {@code foo}
    * and value {@code "BAR"}.
    */
-  public static Variant ofConstant(TypeSystem typeSystem, String conName) {
-    TypeCon typeCon = typeSystem.lookupTyCon(conName);
-    if (typeCon == null) {
-      throw new IllegalArgumentException("Unknown constructor: " + conName);
-    }
+  public static Variant ofConstant(
+      TypeSystem typeSystem, String conName, Pos pos) {
+    final TypeCon typeCon = lookupTyCon(typeSystem, conName, pos);
     return new Variant(typeCon.dataType, FlatLists.of(conName));
   }
 
@@ -233,11 +247,8 @@ public class Variant extends AbstractImmutableList<Object> {
    * int}, yielding type {@code int option}.
    */
   public static Variant ofConstructor(
-      TypeSystem typeSystem, String conName, Variant conVariant) {
-    TypeCon typeCon = typeSystem.lookupTyCon(conName);
-    if (typeCon == null) {
-      throw new IllegalArgumentException("Unknown constructor: " + conName);
-    }
+      TypeSystem typeSystem, String conName, Variant conVariant, Pos pos) {
+    final TypeCon typeCon = lookupTyCon(typeSystem, conName, pos);
 
     // Get the constructor's expected argument type (may contain type variables)
     final Type constructorArgType = typeCon.argTypeKey.toType(typeSystem);
