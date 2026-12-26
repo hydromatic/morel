@@ -4410,6 +4410,17 @@ public class TypeResolver {
     return null;
   }
 
+  /** Returns an accessor that finds a record field by name, not position. */
+  private static UnaryOperator<Term> fieldAccessor(
+      UnaryOperator<Term> accessor, String labelName, int i) {
+    return term -> {
+      final Sequence sequence = (Sequence) accessor.apply(term);
+      final List<String> names = fieldList(sequence);
+      final int index = names == null ? -1 : names.indexOf(labelName);
+      return sequence.terms.get(index >= 0 ? index : i);
+    };
+  }
+
   /** Inverse of {@link #recordLabel(NavigableSet)}. */
   static @Nullable List<String> fieldList(final Sequence sequence) {
     if (sequence.operator.equals(RECORD_TY_CON)) {
@@ -5805,7 +5816,7 @@ public class TypeResolver {
               final Ast.Pat arg = recordPat.args.get(labelName);
               if (arg != null) {
                 final UnaryOperator<Term> accessor2 =
-                    term -> ((Sequence) accessor.apply(term)).terms.get(i);
+                    fieldAccessor(accessor, labelName, i);
                 final Ast.Pat arg2 =
                     deducePatType(e, arg, termMap, null, vArg, accessor2);
                 args.put(labelName, arg2);
@@ -5844,7 +5855,7 @@ public class TypeResolver {
                 }
               }
             });
-        return reg(recordPat2, recordTerm);
+        return reg(recordPat2, v);
 
       case CON_PAT:
         final Ast.ConPat conPat = (Ast.ConPat) pat;
