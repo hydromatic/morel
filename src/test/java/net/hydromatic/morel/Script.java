@@ -19,6 +19,7 @@
 package net.hydromatic.morel;
 
 import static com.google.common.base.Preconditions.checkArgument;
+import static java.lang.String.format;
 import static java.util.Objects.requireNonNull;
 import static net.hydromatic.morel.TestUtils.n2u;
 import static net.hydromatic.morel.TestUtils.u2n;
@@ -353,7 +354,7 @@ public class Script {
     final String diff = TestUtils.diff(refFile, outFile);
     if (!diff.isEmpty()) {
       fail(
-          String.format(
+          format(
               "Files differ: %s %s\n" //
                   + "%s",
               refFile, outFile, diff));

@@ -20,6 +20,8 @@ package net.hydromatic.morel.foreign;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.util.Objects.requireNonNull;
+import static net.hydromatic.morel.eval.Codes.OPTION_NONE;
+import static net.hydromatic.morel.eval.Codes.optionSome;
 import static net.hydromatic.morel.util.Ord.forEachIndexed;
 import static net.hydromatic.morel.util.PairList.zip;
 import static net.hydromatic.morel.util.Static.only;
@@ -35,7 +37,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import net.hydromatic.morel.compile.BuiltIn;
-import net.hydromatic.morel.eval.Codes;
 import net.hydromatic.morel.eval.Decimals;
 import net.hydromatic.morel.eval.Unit;
 import net.hydromatic.morel.type.DataType;
@@ -114,8 +115,8 @@ public class Converters {
       return values -> {
         final Object o = values[ordinal];
         return o == null
-            ? Codes.OPTION_NONE
-            : Codes.optionSome(fieldConverter.convertFrom(o));
+            ? OPTION_NONE
+            : optionSome(fieldConverter.convertFrom(o));
       };
     }
     return values -> fieldConverter.convertFrom(values[ordinal]);
@@ -600,7 +601,7 @@ public class Converters {
     @Override
     public Function<Object, Object> toMorelObjectFunction() {
       final Function<Object, Object> f = elementC2m.toMorelObjectFunction();
-      return v -> v == null ? Codes.OPTION_NONE : Codes.optionSome(f.apply(v));
+      return v -> v == null ? OPTION_NONE : optionSome(f.apply(v));
     }
   }
 

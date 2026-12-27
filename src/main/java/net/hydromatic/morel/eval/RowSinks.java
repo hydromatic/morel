@@ -21,6 +21,8 @@ package net.hydromatic.morel.eval;
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.collect.Comparators.isInOrder;
 import static java.util.Objects.requireNonNull;
+import static net.hydromatic.morel.eval.Codes.OPTION_NONE;
+import static net.hydromatic.morel.eval.Codes.optionSome;
 import static net.hydromatic.morel.util.Ord.forEachIndexed;
 
 import com.google.common.collect.ImmutableList;
@@ -584,7 +586,7 @@ public abstract class RowSinks {
               // so wrap them in 'SOME'. (The 'on' condition above saw the raw,
               // unwrapped values.)
               for (int k = savedTop; k < savedTop + varCount; k++) {
-                s.slots[k] = Codes.optionSome(s.slots[k]);
+                s.slots[k] = optionSome(s.slots[k]);
               }
             }
             rowSink.accept(s);
@@ -601,7 +603,7 @@ public abstract class RowSinks {
           // 'left join' with no matching right row: emit the input ('left')
           // row with 'NONE' for the newly scanned fields.
           for (int k = 0; k < varCount; k++) {
-            s.push(Codes.OPTION_NONE);
+            s.push(OPTION_NONE);
           }
           rowSink.accept(s);
           s.restore(savedTop);
@@ -840,7 +842,7 @@ public abstract class RowSinks {
       s.restore(savedTop);
       // The input fields are present, so wrap them in 'SOME'.
       for (int k = savedTop - leftSlotCount; k < savedTop; k++) {
-        s.slots[k] = Codes.optionSome(s.slots[k]);
+        s.slots[k] = optionSome(s.slots[k]);
       }
       // Emit each matching (input, source) pair.
       for (int m = 0; m < matchCount; m++) {
@@ -849,7 +851,7 @@ public abstract class RowSinks {
             pat, rightRows.get(matchIndexes[m]), s);
         if (optionalRight) {
           for (int k = savedTop; k < savedTop + varCount; k++) {
-            s.slots[k] = Codes.optionSome(s.slots[k]);
+            s.slots[k] = optionSome(s.slots[k]);
           }
         }
         rowSink.accept(s);
@@ -859,7 +861,7 @@ public abstract class RowSinks {
       // for the source fields.
       if (fullJoin && matchCount == 0) {
         for (int k = 0; k < varCount; k++) {
-          s.push(Codes.OPTION_NONE);
+          s.push(OPTION_NONE);
         }
         rowSink.accept(s);
         s.restore(savedTop);
@@ -883,7 +885,7 @@ public abstract class RowSinks {
         s.restore(savedTop);
         // The input fields are absent: 'NONE'.
         for (int k = 0; k < leftSlotCount; k++) {
-          s.push(Codes.OPTION_NONE);
+          s.push(OPTION_NONE);
         }
         // The source fields are present.
         if (Closure.StackClosure.pushBindings(pat, rightRows.get(ri), s)) {
@@ -891,7 +893,7 @@ public abstract class RowSinks {
             for (int k = savedTop + leftSlotCount;
                 k < savedTop + leftSlotCount + varCount;
                 k++) {
-              s.slots[k] = Codes.optionSome(s.slots[k]);
+              s.slots[k] = optionSome(s.slots[k]);
             }
           }
           rowSink.accept(s);

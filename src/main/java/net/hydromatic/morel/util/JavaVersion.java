@@ -18,6 +18,8 @@
  */
 package net.hydromatic.morel.util;
 
+import static java.lang.String.format;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Ordering;
 import java.util.ArrayList;
@@ -87,14 +89,14 @@ public class JavaVersion implements Comparable<JavaVersion> {
   /** Generates a banner, optionally including terminal information. */
   public static String banner(@Nullable Terminal terminal1) {
     return terminal1 == null
-        ? String.format(
+        ? format(
             "%s version %s (java version \"%s\", JRE %s (build %s))",
             MOREL_PRODUCT,
             MOREL_VERSION,
             System.getProperty("java.version"),
             System.getProperty("java.vendor.version"),
             System.getProperty("java.vm.version"))
-        : String.format(
+        : format(
             "%s version %s (java version \"%s\", JRE %s (build %s), %s, %s)",
             MOREL_PRODUCT,
             MOREL_VERSION,

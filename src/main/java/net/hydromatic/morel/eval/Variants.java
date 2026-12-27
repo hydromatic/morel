@@ -99,7 +99,7 @@ public class Variants {
         return Variant.ofConstructor(typeSystem, conName, conArg);
       default:
         throw new IllegalArgumentException(
-            String.format("Unknown variant constructor: %s", name));
+            format("Unknown variant constructor: %s", name));
     }
   }
 

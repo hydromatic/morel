@@ -18,6 +18,7 @@
  */
 package net.hydromatic.morel.datalog;
 
+import static java.lang.String.format;
 import static java.util.Objects.requireNonNull;
 
 import java.util.HashMap;
@@ -68,7 +69,7 @@ public class DatalogAnalyzer {
     for (Input input : program.getInputs()) {
       if (!program.hasDeclaration(input.relationName)) {
         throw new DatalogException(
-            String.format(
+            format(
                 "Relation '%s' used in .input but not declared",
                 input.relationName));
       }
@@ -99,13 +100,13 @@ public class DatalogAnalyzer {
     for (Term term : fact.atom.terms) {
       if (term instanceof Variable) {
         throw new DatalogException(
-            String.format(
+            format(
                 "Argument in fact is not constant: %s",
                 ((Variable) term).name));
       }
       if (term instanceof ArithmeticExpr) {
         throw new DatalogException(
-            String.format("Argument in fact is not constant: %s", term));
+            format("Argument in fact is not constant: %s", term));
       }
     }
   }
@@ -114,14 +115,14 @@ public class DatalogAnalyzer {
       Program program, Atom atom, String context) {
     if (!program.hasDeclaration(atom.name)) {
       throw new DatalogException(
-          String.format(
+          format(
               "Relation '%s' used in %s but not declared", atom.name, context));
     }
 
     Declaration decl = requireNonNull(program.getDeclaration(atom.name));
     if (atom.arity() != decl.arity()) {
       throw new DatalogException(
-          String.format(
+          format(
               "Atom %s/%d does not match declaration %s/%d",
               atom.name, atom.arity(), decl.name, decl.arity()));
     }
@@ -140,7 +141,7 @@ public class DatalogAnalyzer {
 
         if (!normalizedExpected.equals(normalizedActual)) {
           throw new DatalogException(
-              String.format(
+              format(
                   "Type mismatch in %s %s(...): expected %s, got %s for parameter %s",
                   context,
                   atom.name,
@@ -198,7 +199,7 @@ public class DatalogAnalyzer {
       for (String varName : vars) {
         if (!groundedVars.contains(varName)) {
           throw new DatalogException(
-              String.format(
+              format(
                   "Rule is unsafe. Variable '%s' in head does not appear"
                       + " in positive body atom",
                   varName));
@@ -224,7 +225,7 @@ public class DatalogAnalyzer {
             String context =
                 bodyAtom instanceof Comparison ? "comparison" : "negated atom";
             throw new DatalogException(
-                String.format(
+                format(
                     "Rule is unsafe. Variable '%s' in %s does not appear"
                         + " in positive body atom",
                     varName, context));
@@ -281,7 +282,7 @@ public class DatalogAnalyzer {
       Set<String> recStack = new HashSet<>();
       if (hasNegationCycle(graph, relation, visited, recStack, false)) {
         throw new DatalogException(
-            String.format(
+            format(
                 "Program is not stratified. Negation cycle detected involving relation: %s",
                 relation));
       }

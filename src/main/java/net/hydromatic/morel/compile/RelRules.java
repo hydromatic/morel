@@ -18,6 +18,7 @@
  */
 package net.hydromatic.morel.compile;
 
+import static java.lang.String.format;
 import static net.hydromatic.morel.ast.CoreBuilder.core;
 import static net.hydromatic.morel.util.Static.transformEager;
 
@@ -1155,7 +1156,7 @@ public class RelRules {
                   && after.type.getClass() == before.type.getClass();
       if (!ok) {
         throw new AssertionError(
-            String.format(
+            format(
                 "rule %s changed the type of %s from %s to %s",
                 rule.name(),
                 before.op.lowerName,

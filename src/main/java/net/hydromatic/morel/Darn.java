@@ -18,6 +18,7 @@
  */
 package net.hydromatic.morel;
 
+import static java.lang.String.format;
 import static java.lang.String.join;
 import static java.util.Objects.requireNonNull;
 
@@ -683,7 +684,7 @@ public class Darn {
    */
   private static void addCodeBlock(
       List<String> lines, String cls, String content) {
-    String block = String.format("<div class=\"%s\">%s</div>", cls, content);
+    String block = format("<div class=\"%s\">%s</div>", cls, content);
     Collections.addAll(lines, block.split("\n", -1));
   }
 
@@ -820,7 +821,7 @@ public class Darn {
     }
 
     String toVerboseString(String fileName) {
-      return String.format(
+      return format(
           "%s: %d cells, %d executed, %d different, %d divs, %d divs changed",
           fileName,
           cellCount,

@@ -21,6 +21,8 @@ package net.hydromatic.morel.eval;
 import static java.lang.String.format;
 import static java.nio.file.Files.newInputStream;
 import static java.util.Objects.requireNonNull;
+import static net.hydromatic.morel.eval.Codes.OPTION_NONE;
+import static net.hydromatic.morel.eval.Codes.optionSome;
 import static org.apache.calcite.util.Util.first;
 
 import com.google.common.collect.ImmutableList;
@@ -270,10 +272,7 @@ public class Files {
         return new Column(
             name,
             Keys.apply(Keys.name("option"), ImmutableList.of(column.typeKey)),
-            s ->
-                isNull(s)
-                    ? Codes.OPTION_NONE
-                    : Codes.optionSome(column.parser.apply(s)));
+            s -> isNull(s) ? OPTION_NONE : optionSome(column.parser.apply(s)));
       }
       final Type.Key typeKey;
       final Function<String, Object> parser;

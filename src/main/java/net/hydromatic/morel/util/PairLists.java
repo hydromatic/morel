@@ -154,7 +154,7 @@ class PairLists {
 
     @Override
     public boolean allMatch(BiPredicate<T, U> predicate) {
-      return Pair.allMatch(leftList(), rightList(), predicate);
+      return Pair.allMatch(leftList(), rightList(), predicate); // lint:skip
     }
 
     @Override

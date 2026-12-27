@@ -19,6 +19,7 @@
 package net.hydromatic.morel.type;
 
 import static com.google.common.base.Preconditions.checkArgument;
+import static net.hydromatic.morel.util.Pair.allMatch;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSortedMap;
@@ -30,7 +31,6 @@ import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import net.hydromatic.morel.ast.Op;
 import net.hydromatic.morel.util.Comparators;
-import net.hydromatic.morel.util.Pair;
 import net.hydromatic.morel.util.PairList;
 
 /** Record type. */
@@ -86,7 +86,7 @@ public class RecordType extends BaseType implements RecordLikeType {
             && argNameTypes
                 .keySet()
                 .equals(((RecordType) type).argNameTypes.keySet())
-            && Pair.allMatch(
+            && allMatch(
                 argNameTypes.values(),
                 ((RecordType) type).argNameTypes.values(),
                 Type::specializes)

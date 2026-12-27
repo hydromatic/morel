@@ -18,6 +18,7 @@
  */
 package net.hydromatic.morel;
 
+import static java.lang.String.format;
 import static java.util.Collections.frequency;
 import static java.util.Objects.requireNonNull;
 import static org.hamcrest.CoreMatchers.notNullValue;
@@ -96,7 +97,7 @@ public class SatTest {
     final int n = 35;
     final List<Variable> cs = new ArrayList<>();
     for (int i = 1; i <= n; i++) {
-      cs.add(sat.variable(String.format("C%02d", i)));
+      cs.add(sat.variable(format("C%02d", i)));
     }
     sat.slot(cs);
 

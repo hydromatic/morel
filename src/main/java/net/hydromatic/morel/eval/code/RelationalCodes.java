@@ -21,6 +21,8 @@ package net.hydromatic.morel.eval.code;
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.util.Objects.requireNonNull;
 import static net.hydromatic.morel.ast.CoreBuilder.core;
+import static net.hydromatic.morel.eval.Codes.OPTION_NONE;
+import static net.hydromatic.morel.eval.Codes.optionSome;
 import static net.hydromatic.morel.eval.code.DateCodes.order;
 import static net.hydromatic.morel.eval.code.DecimalCodes.decimalChecked;
 import static net.hydromatic.morel.eval.code.GeneralCodes.notDefined;
@@ -45,7 +47,6 @@ import net.hydromatic.morel.eval.Applicable;
 import net.hydromatic.morel.eval.Applicable1;
 import net.hydromatic.morel.eval.Applicable2;
 import net.hydromatic.morel.eval.BuiltInExn;
-import net.hydromatic.morel.eval.Codes;
 import net.hydromatic.morel.eval.Codes.Typed;
 import net.hydromatic.morel.eval.Comparators;
 import net.hydromatic.morel.eval.Decimals;
@@ -274,7 +275,7 @@ public final class RelationalCodes {
       final List values = some() ? someValues(list) : list;
       if (values.isEmpty()) {
         if (opt() || some()) {
-          return Codes.OPTION_NONE;
+          return OPTION_NONE;
         }
         throw new MorelRuntimeException(BuiltInExn.EMPTY, pos);
       }
@@ -287,7 +288,7 @@ public final class RelationalCodes {
                       || builtIn == BuiltIn.RELATIONAL_MAX_SOME
                   ? ordering.max(values)
                   : ordering.min(values));
-      return opt() || some() ? Codes.optionSome(result) : result;
+      return opt() || some() ? optionSome(result) : result;
     }
   }
 
@@ -653,7 +654,7 @@ public final class RelationalCodes {
     @Override
     public List apply(List values) {
       if (values.isEmpty()) {
-        return Codes.OPTION_NONE;
+        return OPTION_NONE;
       }
       final Object sum;
       switch (builtIn) {
@@ -667,7 +668,7 @@ public final class RelationalCodes {
           sum = ((Applicable1) Z_SUM_REAL).apply(values);
           break;
       }
-      return Codes.optionSome(sum);
+      return optionSome(sum);
     }
   }
 
@@ -723,12 +724,12 @@ public final class RelationalCodes {
       final List values = some ? someValues(list) : list;
       if (values.isEmpty()) {
         if (opt) {
-          return Codes.OPTION_NONE;
+          return OPTION_NONE;
         }
         throw new MorelRuntimeException(BuiltInExn.EMPTY, pos);
       }
       final Object avg = mean(values);
-      return opt ? Codes.optionSome(avg) : avg;
+      return opt ? optionSome(avg) : avg;
     }
 
     private Object mean(List values) {
@@ -827,7 +828,7 @@ public final class RelationalCodes {
       final int n = values.size();
       if (n < (isSample() ? 2 : 1)) {
         if (isOpt()) {
-          return Codes.OPTION_NONE;
+          return OPTION_NONE;
         }
         throw new MorelRuntimeException(BuiltInExn.EMPTY, pos);
       }
@@ -844,7 +845,7 @@ public final class RelationalCodes {
       final double variance = sumSquares / (isSample() ? n - 1 : n);
       final float result =
           (float) (isStddev() ? Math.sqrt(variance) : variance);
-      return isOpt() ? Codes.optionSome(result) : result;
+      return isOpt() ? optionSome(result) : result;
     }
 
     private static double toDouble(Object o) {
