@@ -453,6 +453,13 @@ fun f (T {b, ...}) = b;
 f (T {a = "x", b = 2});
 > val it = 2 : int
 
+(* An ellipsis pattern with a type annotation binds the field it names, even
+ * when that field is not the first field of the record. *)
+val {b, ...} : {a: int, b: int} = {a = 1, b = 2};
+> val b = 2 : int
+val {b, ...} : {a: string, b: int} = {a = "x", b = 2};
+> val b = 2 : int
+
 (* Under "as", and in a cons pattern. *)
 val r as {b, ...} = {a = 1, b = "x", c = true};
 > val r = {a=1,b="x",c=true} : {a:int, b:string, c:bool}
